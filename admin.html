@@ -28,6 +28,15 @@
 .kibar .rolelb{margin:0 0 0 16px}
 .kibar .rolesel{max-width:100%}
 .pubclr{font-size:12px;margin-left:8px}
+/* 回答一覧の未回答：班ごとに1行ずつ */
+.panel.fold.unans summary{font-size:20px}
+.ugroups{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}
+.ug{display:grid;grid-template-columns:7.5em 1fr;gap:10px;align-items:start;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px}
+.ug-h{font-weight:bold;color:#333;padding-top:4px}
+.ug-h small{display:block;font-weight:normal;color:#888;font-size:12px}
+.ug-n{display:flex;flex-wrap:wrap;gap:6px}
+.ug-n span{background:#f6f6f6;border:1px solid #e6e6e6;border-radius:4px;padding:4px 10px;font-size:14px}
+@media(max-width:600px){.ug{grid-template-columns:1fr}.ug-h small{display:inline;margin-left:8px}}
 /* 見出しとチェックを1行に並べる（作成欄のリスト外・回答の表示） */
 .inl{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;grid-column:1/-1;min-height:34px;margin:2px 0 6px}
 .inl .inl-lb{flex:none;width:8.5em;font-size:13px;color:#555}
@@ -765,6 +774,23 @@ async function openDetail(id, fresh){
   try { SUM = await api("apiSummary", id, !!fresh); renderDetail(id); }
   catch(e){ document.getElementById("app").innerHTML = `<div class="empty">読み込みに失敗しました：${esc(errMsg(e))}<br><br><button class="btn" onclick="view=null;render()">一覧に戻る</button></div>`; }
 }
+// ----- 回答一覧：未回答の一覧（班ごとにまとめる。開閉できる） -----
+let showUnans = true;
+/** 未回答の名前（「A07｜山田花子」の形）を班ごとにまとめて並べる。班ごとのアンケートは班名をそのまま並べる */
+function unansHtml(m){
+  if(m.unit === "班ごと") return `<div class="names">${m.unanswered.map(n => `<span>${esc(n)}</span>`).join("")}</div>`;
+  const groups = {}, order = [];
+  m.unanswered.forEach(label => {
+    const i = label.indexOf("｜");
+    const han = i >= 0 ? label.slice(0, i) : "", name = i >= 0 ? label.slice(i + 1) : label;
+    const key = han || "班なし";
+    if(!groups[key]){ groups[key] = []; order.push(key); }
+    groups[key].push(name);
+  });
+  order.sort((a, b) => a === "班なし" ? 1 : b === "班なし" ? -1 : a.localeCompare(b, "ja", { numeric: true }));
+  return `<p class="muted" style="margin-top:0">${order.length}班に未回答の方がいます（班の順）</p><div class="ugroups">` +
+    order.map(k => `<div class="ug"><div class="ug-h">${esc(k)}${k === "班なし" ? "" : "班"}<small>${groups[k].length}名</small></div><div class="ug-n">${groups[k].map(n => `<span>${esc(n)}</span>`).join("")}</div></div>`).join("") + `</div>`;
+}
 function renderDetail(id){
   const s = find(id), m = SUM;
   if(!m) return openDetail(id);
@@ -791,9 +817,8 @@ function renderDetail(id){
     <div class="panel" style="text-align:center"><div class="donut">${m.rate}%</div>
       <div class="muted">${m.answered} / ${m.total}${unitW} 回答${m.guest ? `　＋ リスト外の回答 ${m.guest}件（回答率には入れていません）` : ""}</div>
       <div class="bar" style="max-width:400px;margin:12px auto 0"><span style="width:${m.rate}%"></span></div></div>
-    <div class="panel"><h2>未回答の${m.unit === "班ごと" ? "班" : "方"}（${m.unanswered.length}${unitW}）</h2>
-      ${m.unanswered.length ? `<div class="names">${m.unanswered.map(n => `<span>${esc(n)}</span>`).join("")}</div>
-        <button class="btn" onclick="remindModal(remindText(SUM.title, SUM.deadline, SUM.unanswered, SUM.unit))">${ic("bell")}リマインド文を作る</button>` : `<div class="empty">全員回答済みです！</div>`}</div>
+    <div class="panel fold unans"><details ${showUnans ? "open" : ""} ontoggle="showUnans=this.open"><summary><span>${ic("users")}未回答の${m.unit === "班ごと" ? "班" : "方"}（${m.unanswered.length}${unitW}）</span></summary><div class="in">
+      ${m.unanswered.length ? unansHtml(m) + `<button class="btn" onclick="remindModal(remindText(SUM.title, SUM.deadline, SUM.unanswered, SUM.unit))">${ic("bell")}リマインド文を作る</button>` : `<div class="empty">全員回答済みです！</div>`}</div></details></div>
     <div class="panel"><h2>回答の集計（${m.answered}${unitW}）</h2>
       ${m.questions.length ? "" : `<div class="empty">お名前以外の質問がまだありません。フォームの編集画面から質問を足してください。</div>`}
       ${qHtml ? `<div class="sum">${qHtml}</div>` : ""}${tHtml}
