@@ -68,8 +68,155 @@ async function api(fn){
   catch(e){ if(/合言葉/.test(errMsg(e))){ sessionStorage.removeItem(PASS_KEY); renderLogin("合言葉を入れ直してください"); } throw e; }
 }
 
+// ----- 初期設定（新しい会社で、Notionを手で触らずに使い始める） -----
+// GASの初期設定が終わっていないときだけ、合言葉の画面の代わりに出す。歯車メニューからやり直すこともできる。
+const SETUP_OK_KEY = "spSetupOk";
+let SU = null; // 初期設定の画面の状態
+async function needSetup(){
+  if(sessionStorage.getItem(SETUP_OK_KEY)) return false;
+  const st = await call("apiSetupStatus").catch(() => null); // 古いGASには無いので、そのときは普通に進む
+  if(st && !st.done){ renderSetup(st, false); return true; }
+  sessionStorage.setItem(SETUP_OK_KEY, "1");
+  return false;
+}
+function setupKey(){ return SU.redo ? { pass: pass() } : { scriptId: SU.scriptId }; }
+function renderSetup(st, redo){
+  closeModal(); closeActMenu();
+  SU = { redo: !!redo, hasToken: !!(st && st.hasToken), scriptId: (SU && SU.scriptId) || "", conn: null, props: null, member: {}, busy: false };
+  view = "setup";
+  document.getElementById("app").innerHTML = `<div class="hello">初期設定<small>Notionとつないで、アンケートに使うデータベースを用意します。Notionを手で作り込む必要はありません。</small></div>
+    <div class="panel setup">
+      <h3>${ic("list")}1. Notionで準備すること</h3>
+      <ol class="setup-ol">
+        <li><a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener">Notionのインテグレーションの画面</a>で「新しいインテグレーション」を作り、「内部インテグレーションシークレット」（連携キー）をコピーする</li>
+        <li>メンバーのデータベースと、データベースを作る場所にするページ（例：「アンケート見える化」という空のページ）を開き、右上の「…」→「接続」から、そのインテグレーションを追加する</li>
+      </ol>
+      <h3>${ic("lock")}2. Notionとつなぐ</h3>
+      ${redo ? "" : `<label>スクリプトID（GASのエディタの「プロジェクトの設定」にあります）</label><input id="suSid" value="${esc(SU.scriptId)}" autocomplete="off">`}
+      <label>Notionの連携キー</label><input id="suTok" type="password" autocomplete="off" placeholder="${SU.hasToken ? "登録済み（変えるときだけ入れる）" : "ntn_ で始まる文字"}">
+      <p id="suErr1" class="su-err"></p>
+      <button class="btn" id="suConn" onclick="setupConnect()">つなぐ</button>
+      ${redo ? ` <button class="btn gray" onclick="view=null;load()">戻る</button>` : ""}
+      <div id="suStep2"></div>
+    </div>`;
+}
+async function setupConnect(){
+  if(SU.busy) return;
+  const sid = document.getElementById("suSid"), tok = document.getElementById("suTok").value.trim();
+  if(sid) SU.scriptId = sid.value.trim();
+  const err = document.getElementById("suErr1"); err.textContent = "";
+  if(!SU.redo && !SU.scriptId){ err.textContent = "スクリプトIDを入れてください"; return; }
+  if(!tok && !SU.hasToken){ err.textContent = "Notionの連携キーを入れてください"; return; }
+  SU.busy = true; document.getElementById("suConn").textContent = "つないでいます…";
+  try {
+    SU.conn = await call("apiSetupConnect", setupKey(), tok);
+    SU.hasToken = true;
+    document.getElementById("suTok").value = "";
+    document.getElementById("suConn").textContent = "もう一度読み込む";
+    renderSetupStep2();
+  } catch(e){ err.textContent = errMsg(e); document.getElementById("suConn").textContent = "つなぐ"; }
+  SU.busy = false;
+}
+function suOpts(list, sel, empty){
+  return (empty ? `<option value="">${esc(empty)}</option>` : `<option value="">選んでください</option>`)
+    + list.map(o => `<option value="${esc(o.id)}" ${o.id === sel ? "selected" : ""}>${esc(o.title)}</option>`).join("");
+}
+function renderSetupStep2(){
+  const c = SU.conn, cur = c.current || {};
+  const settingsMade = (cur.made || []).indexOf("SETTINGS_PAGE_ID") >= 0;
+  const noDb = !c.databases.length, noPage = !c.pages.length;
+  document.getElementById("suStep2").innerHTML = `
+    <h3>${ic("users")}3. メンバーのデータベースを選ぶ</h3>
+    ${noDb ? `<p class="su-err">つないであるデータベースが見つかりません。1の2をしてから「もう一度読み込む」を押してください。</p>` : ""}
+    <select id="suDb" onchange="setupPickDb(this.value)">${suOpts(c.databases, cur.memberDb ? c.databases.filter(d => d.id.replace(/-/g, "") === cur.memberDb.replace(/-/g, "")).map(d => d.id)[0] : "")}</select>
+    <div id="suMap"></div>
+    <h3>${ic("book")}4. データベースを作る場所と、作る人の合言葉</h3>
+    ${noPage ? `<p class="su-err">つないであるページが見つかりません。1の2をしてから「もう一度読み込む」を押してください。</p>` : ""}
+    <label>作る場所（Notionのページ）</label><select id="suPage">${suOpts(c.pages, "")}</select>
+    <p class="muted">このページの中に、区分・班・役職・アンケート管理・回答のデータベースと、設定ページを作ります。${(cur.made || []).length ? "すでに作ったものは作り直しません。" : ""}</p>
+    ${settingsMade ? `<p class="muted">合言葉とエラー通知先は、Notionの設定ページで変えられます。</p>` : `
+    <label>作る人の合言葉</label><input id="suPw" autocomplete="off" placeholder="作る人の画面に入るときの合言葉">
+    <label>エラーが起きたときの連絡先（メール）</label><input id="suMail" type="email" value="${esc(c.me || "")}">`}
+    <p id="suErr2" class="su-err"></p>
+    <button class="btn" id="suRun" onclick="setupRun()">この内容で作る</button>`;
+  const db = document.getElementById("suDb").value;
+  if(db) setupPickDb(db);
+}
+async function setupPickDb(id){
+  const box = document.getElementById("suMap");
+  SU.props = null;
+  if(!id){ box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="loading">項目を読み込み中…</div>`;
+  try { SU.props = await call("apiSetupMemberProps", setupKey(), id); }
+  catch(e){ box.innerHTML = `<p class="su-err">${esc(errMsg(e))}</p>`; return; }
+  const prev = (SU.conn.current || {}).member || {};
+  const of = types => SU.props.filter(p => types.indexOf(p.type) >= 0);
+  const guess = (list, names, keep) => (keep && list.some(p => p.name === keep)) ? keep : ((list.find(p => names.some(n => p.name.indexOf(n) >= 0)) || {}).name || "");
+  const textT = ["title", "rich_text", "formula"], statT = ["select", "status", "checkbox", "multi_select"];
+  const nameL = of(textT), kanaL = of(textT), statL = of(statT);
+  const nm = guess(nameL, ["名前", "氏名", "Name"], prev.NAME) || ((nameL.find(p => p.type === "title") || {}).name || "");
+  const kn = guess(kanaL, ["ふりがな", "フリガナ", "よみ", "カナ"], prev.KANA);
+  const stt = guess(statL, ["在籍", "ステータス", "状況", "状態"], prev.STATUS);
+  const o = (list, sel, empty) => (empty !== undefined ? `<option value="">${esc(empty)}</option>` : "") + list.map(p => `<option value="${esc(p.name)}" ${p.name === sel ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+  box.innerHTML = `<div class="su-map">
+      <div class="inl inl-sel"><span class="inl-lb">名前</span><select id="suName">${o(nameL, nm)}</select></div>
+      <div class="inl inl-sel"><span class="inl-lb">ふりがな</span><select id="suKana">${o(kanaL, kn, "なし")}</select></div>
+      <div class="inl inl-sel"><span class="inl-lb">在籍状況</span><select id="suStat" onchange="setupStatChange()">${o(statL, stt, "なし（全員を在籍中にする）")}</select></div>
+      <div class="inl inl-sel" id="suActRow"><span class="inl-lb">在籍中の値</span><span id="suActBox"></span></div>
+    </div>`;
+  setupStatChange(prev.ACTIVE_VALUE);
+}
+function setupStatChange(keep){
+  const name = document.getElementById("suStat").value;
+  const p = SU.props.find(x => x.name === name);
+  const row = document.getElementById("suActRow"), box = document.getElementById("suActBox");
+  if(!p){ row.style.display = "none"; return; }
+  row.style.display = "";
+  if(p.type === "checkbox"){ box.innerHTML = `<span class="muted">チェックが入っている人を在籍中にします</span>`; return; }
+  const act = (typeof keep === "string" && p.options.indexOf(keep) >= 0) ? keep : (p.options.find(v => /在籍|在会|有効|現役|Active/i.test(v)) || "");
+  box.innerHTML = `<select id="suAct"><option value="">選んでください</option>${p.options.map(v => `<option ${v === act ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>`;
+}
+async function setupRun(){
+  if(SU.busy) return;
+  const err = document.getElementById("suErr2"); err.textContent = "";
+  const v = id => { const e = document.getElementById(id); return e ? e.value.trim() : ""; };
+  const stat = v("suStat"), sp = SU.props && SU.props.find(x => x.name === stat);
+  const cfg = {
+    memberDb: v("suDb"), parentPage: v("suPage"), password: v("suPw"), errorMail: v("suMail"),
+    member: { NAME: v("suName"), KANA: v("suKana"), STATUS: stat, STATUS_TYPE: sp ? sp.type : "", ACTIVE_VALUE: v("suAct") },
+  };
+  const settingsMade = ((SU.conn.current || {}).made || []).indexOf("SETTINGS_PAGE_ID") >= 0;
+  const miss = [];
+  if(!cfg.memberDb) miss.push("メンバーのデータベース");
+  if(cfg.memberDb && !cfg.member.NAME) miss.push("名前の項目");
+  if(sp && sp.type !== "checkbox" && !cfg.member.ACTIVE_VALUE) miss.push("在籍中の値");
+  if(!cfg.parentPage) miss.push("作る場所");
+  if(!settingsMade && !cfg.password) miss.push("合言葉");
+  if(miss.length){ err.textContent = "まだ選んでいない項目があります：" + miss.join("・"); return; }
+  SU.busy = true;
+  const btn = document.getElementById("suRun"); btn.textContent = "作っています…（1分ほどかかります）"; btn.disabled = true;
+  try {
+    const r = await call("apiSetupRun", setupKey(), cfg);
+    sessionStorage.setItem(SETUP_OK_KEY, "1");
+    if(cfg.password) sessionStorage.setItem(PASS_KEY, cfg.password);
+    view = "setup";
+    document.getElementById("app").innerHTML = `<div class="hello">初期設定が終わりました<small>Notionとドライブに、次のものを用意しました。</small></div>
+      <div class="panel setup">
+        <ul class="su-done">${r.made.map(m => `<li>${ic("check")}${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.label)}</a>` : esc(m.label)}</li>`).join("") || "<li>新しく作るものはありませんでした（メンバーDBのつなぎ直しだけ行いました）</li>"}</ul>
+        <p class="muted">作ったフォームは、ドライブの<a href="${esc(r.folderUrl)}" target="_blank" rel="noopener">「アンケート見える化」フォルダ</a>に入ります。役職は、作る人の画面の歯車 →「役職の管理」から足せます。</p>
+        <button class="btn" onclick="view=null;load()">作る人の画面に進む</button>
+      </div>`;
+  } catch(e){
+    err.textContent = errMsg(e);
+    btn.textContent = "もう一度押す（続きから作ります）"; btn.disabled = false;
+  }
+  SU.busy = false;
+}
+function openSetup(){ renderSetup({ hasToken: true }, true); }
+
 // ----- 一覧 -----
 async function load(){
+  if(await needSetup()) return;
   if(!pass()) return renderLogin();
   if(!DATA.length){ const c = store.get(LIST_KEY); if(c) DATA = c; }
   updating = true;
@@ -395,6 +542,7 @@ function openSettingsMenu(ev){
   const item = (fn, icon, label, note) => `<button onclick="closeActMenu();${fn}()">${ic(icon)}${label}${note ? `<small>${note}</small>` : ""}</button>`;
   m.innerHTML = item("roleManager", "list", "役職の管理", "追加・名前の変更・使う／使わない・並び順")
     + item("reloadMaster", "refresh", "メンバー・班・役職をNotionから読み直す", "Notionで入会・退会・班替えをしたあとに（ふだんは1日1回、自動）")
+    + item("openSetup", "gear", "Notionとのつなぎ（初期設定）", "メンバーDBの項目を選び直す・連携キーを変える")
     + "<hr>"
     + item("copyAnswerUrl", "link", "回答する人の画面のURLをコピー", "メッセンジャーに流すURL")
     + (SP.guideUrl ? item("openGuide", "book", "使い方ガイドを開く", "") : "");
