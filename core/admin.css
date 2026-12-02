@@ -1,0 +1,87 @@
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px;align-items:center}
+.tabs button{background:#fff;border:1px solid var(--line);color:#555;border-radius:18px;padding:8px 16px;font-size:14px;cursor:pointer;font-family:inherit}
+.tabs button.on{background:var(--red);border-color:var(--red);color:#fff;font-weight:bold}
+.tabs button small{margin-left:4px;opacity:.8}
+.kibar{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.kibar select{width:auto;margin:0;padding:8px 10px}
+.kibar .now{font-size:12px;color:#777}
+.kibar{flex-wrap:wrap}
+.kibar .rolelb{margin:0 0 0 16px}
+.kibar .rolesel{max-width:100%}
+.pubclr{font-size:12px;margin-left:8px}
+/* 回答一覧の上の概要：1枚の帯に、項目を細い線で区切って横に並べる */
+.dmeta{display:flex;flex-wrap:wrap;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin:0 0 16px;padding:4px 0}
+.dm{display:flex;align-items:center;gap:10px;padding:10px 20px;border-left:1px solid #ececec}
+.dm:first-child{border-left:none}
+.dm-l{font-size:12px;color:#999;white-space:nowrap}
+.dm-v{font-size:15px;color:#333;white-space:nowrap}
+.dm-v .tag{font-size:12px}
+.dtitle{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.dki{font-size:14px;font-weight:normal;color:#888;margin-left:-4px}
+@media(max-width:600px){.dki{margin-left:0}}
+.dtags{align-self:center}
+.dtags{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dtags .tag{font-size:13px}
+.dtags .secret,.dtags .guest,.dtags .unit{font-size:12px;margin:0}
+@media(max-width:600px){.dmeta{display:grid;grid-template-columns:1fr 1fr;padding:0}.dm{border-left:none;border-top:1px solid #ececec;padding:10px 14px;flex-direction:column;align-items:flex-start;gap:2px}.dm:nth-child(-n+2){border-top:none}.dm:nth-child(even){border-left:1px solid #ececec}.dm:last-child:nth-child(odd){grid-column:1/-1}}
+/* 回答一覧の未回答：班ごとに1行ずつ */
+.panel.fold.unans summary{font-size:20px}
+.ugroups{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}
+.ug{display:grid;grid-template-columns:7.5em 1fr;gap:10px;align-items:start;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px}
+.ug-h{font-weight:bold;color:#333;padding-top:4px}
+.ug-h small{display:block;font-weight:normal;color:#888;font-size:12px}
+.ug-n{display:flex;flex-wrap:wrap;gap:6px}
+.ug-n span{background:#f6f6f6;border:1px solid #e6e6e6;border-radius:4px;padding:4px 10px;font-size:14px}
+@media(max-width:600px){.ug{grid-template-columns:1fr}.ug-h small{display:inline;margin-left:8px}}
+/* 見出しとチェックを1行に並べる（作成欄のリスト外・回答の表示） */
+.inl{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;grid-column:1/-1;min-height:34px;margin:2px 0 6px}
+.inl .inl-lb{flex:none;width:8.5em;font-size:13px;color:#555}
+.inl .inl-lb .ic{margin-right:.3em;color:#888}
+.inl .chk{margin:0}
+.inl.inl-sel select{width:auto;min-width:12em;margin:0;padding:7px 10px}
+@media(max-width:600px){.inl .inl-lb{width:auto}}
+.kibar .setbtn{margin-left:auto;white-space:nowrap}
+/* スマホ：期・役職・設定を1行に収める（見出しの文字と「今期は○期です」は省き、設定は歯車だけにする） */
+@media(max-width:600px){
+  .kibar{flex-wrap:nowrap;gap:6px}
+  .kibar .kilb,.kibar .now,.kibar .rolelb,.kibar .setbtn .wide{display:none}
+  .kibar select{flex:1 1 0;min-width:0;padding:8px 6px;font-size:14px}
+  .kibar .setbtn{flex:none;margin-left:0;padding:8px 10px}
+  .kibar .setbtn .ic{margin-right:0}
+}
+.setmenu{width:340px;max-width:calc(100vw - 16px)}
+.actmenu.setmenu button{display:flex;flex-wrap:wrap;align-items:center;line-height:1.4}
+.actmenu.setmenu button small{display:block;flex-basis:100%;font-size:11px;color:#888;margin:2px 0 0 1.45em}
+@media(max-width:600px){.kibar .setbtn{margin-left:0}}
+.rm-list{display:flex;flex-direction:column;gap:6px;margin:10px 0 16px;max-height:55vh;overflow:auto}
+.rm-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:8px 10px}
+.rm-row.off{background:#f6f6f6}
+.rm-row.off .rm-name{color:#999}
+.rm-move{display:flex;gap:4px}
+.rm-move .mini{padding:4px 6px}
+.rm-move .mini .ic{margin:0}
+.rm-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.rm-off{display:inline-block;font-size:11px;color:#fff;background:#999;border-radius:8px;padding:0 6px;margin-left:8px}
+@media(max-width:600px){.rm-row{grid-template-columns:auto 1fr}.rm-acts{grid-column:1/-1;justify-content:flex-start}}
+@media(max-width:600px){.kibar .rolelb{margin-left:0}}
+#createBtn:disabled{background:#bbb;border-color:#bbb;color:#fff;cursor:not-allowed;opacity:1}
+.req{font-size:11px;color:var(--red);margin-left:2px}
+.need{color:var(--red);font-size:13px;margin:0 0 8px}
+.blank{background:#fff9db !important}
+.done-url{word-break:break-all;background:#f6f6f6;border-radius:8px;padding:10px;font-size:13px;margin:8px 0 14px}
+.role{display:inline-block;font-size:11px;color:#7048b6;border:1px solid #7048b6;border-radius:8px;padding:0 6px;margin-right:4px}
+.ki{display:inline-block;font-size:11px;color:#2f855a;border:1px solid #2f855a;border-radius:8px;padding:0 6px;margin-right:4px}
+.actmenu{position:fixed;z-index:50;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:6px 0;min-width:200px}
+.actmenu button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 16px;font-size:14px;font-family:inherit;color:#333;cursor:pointer}
+.actmenu button:hover{background:#f4f4f4}
+.actmenu button.danger{color:var(--red)}
+.actmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:#333;margin:6px 0 12px;cursor:pointer}
+.chk input{width:auto;margin:0}
+.guest{display:inline-block;font-size:11px;color:#b7791f;border:1px solid #b7791f;border-radius:8px;padding:0 6px;margin-right:4px}
+.meta{display:inline-block;margin:0 10px 0 2px}
+.secret{display:inline-block;font-size:11px;color:#c53030;border:1px solid #c53030;border-radius:8px;padding:0 6px;margin-right:4px}
+.unit{display:inline-block;font-size:11px;color:#4a5568;border:1px solid #4a5568;border-radius:8px;padding:0 6px;margin-right:4px}
+.csv-box{width:100%;height:160px;font-size:12px;font-family:monospace;white-space:pre;margin:8px 0 12px}
+.tile .lb{font-size:16px;font-weight:bold;color:#222;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+#remindBox{width:100%;min-height:200px;line-height:1.6;font-size:14px;box-sizing:border-box;font-family:inherit}

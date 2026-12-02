@@ -1,0 +1,19 @@
+// ===== この会社のアンケートアプリの設定 =====
+// 画面の見た目と動きは、FLAPUPの本体（core/）からまとめて読み込みます。
+// 会社ごとに違うのは、このファイルの中身だけです。
+
+window.SP_CONFIG = {
+  // GASのウェブアプリのURL（/exec で終わるもの）。この会社の管理用Googleアカウントで公開したもの
+  gasUrl: "ここにGASのウェブアプリのURLを貼る",
+
+  // 作る人の画面の「設定」→「使い方ガイドを開く」で開くページ（Notionのユーザーガイドを「Webで公開」したURL）。空ならメニューに出ない
+  guideUrl: "",
+
+  // 上の帯に出るアプリ名と、画面のタイトル
+  appName: "Survey Portal",
+  answerTitle: "アンケート回答状況",
+  adminTitle: "アンケート管理",
+
+  // 色（accent＝ボタンや見出しの色、answerHeader／adminHeader＝それぞれの画面の上の帯の色）
+  colors: { accent: "#cf2030", answerHeader: "#cf2030", adminHeader: "#373530" },
+};

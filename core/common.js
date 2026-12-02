@@ -4,7 +4,7 @@
  *  Content-Type を text/plain にしているのは、ブラウザの事前確認（CORS）を起こさないため。 */
 function call(fn){
   const args = Array.prototype.slice.call(arguments, 1);
-  return fetch(GAS_URL, {
+  return fetch(SP.gasUrl, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({ fn: fn, args: args })
@@ -74,5 +74,6 @@ function ic(name){
 
 // アプリとしてホーム画面に追加できるようにする（サービスワーカーの登録）
 if("serviceWorker" in navigator && location.protocol === "https:"){
-  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+  const reg = () => navigator.serviceWorker.register("sw.js").catch(() => {}); // sw.js は会社ごとのサイトに置く
+  if(document.readyState === "complete") reg(); else window.addEventListener("load", reg);
 }
