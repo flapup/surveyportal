@@ -13,9 +13,9 @@
 <link rel="icon" type="image/svg+xml" href="assets/favicon-admin.svg">
 <link rel="icon" type="image/png" href="assets/favicon-admin.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/app-icon-admin-touch-180.png?v=4">
-<link rel="stylesheet" href="assets/common.css?v=25">
-<script src="assets/config.js?v=25"></script>
-<script src="assets/common.js?v=25"></script>
+<link rel="stylesheet" href="assets/common.css?v=26">
+<script src="assets/config.js?v=26"></script>
+<script src="assets/common.js?v=26"></script>
 <style>
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px;align-items:center}
 .tabs button{background:#fff;border:1px solid var(--line);color:#555;border-radius:18px;padding:8px 16px;font-size:14px;cursor:pointer;font-family:inherit}
@@ -41,7 +41,7 @@
 .dtags{align-self:center}
 .dtags{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 .dtags .tag{font-size:13px}
-.dtags .secret,.dtags .guest{font-size:12px;margin:0}
+.dtags .secret,.dtags .guest,.dtags .unit{font-size:12px;margin:0}
 @media(max-width:600px){.dmeta{display:grid;grid-template-columns:1fr 1fr;padding:0}.dm{border-left:none;border-top:1px solid #ececec;padding:10px 14px;flex-direction:column;align-items:flex-start;gap:2px}.dm:nth-child(-n+2){border-top:none}.dm:nth-child(even){border-left:1px solid #ececec}.dm:last-child:nth-child(odd){grid-column:1/-1}}
 /* 回答一覧の未回答：班ごとに1行ずつ */
 .panel.fold.unans summary{font-size:20px}
@@ -441,6 +441,8 @@ function listRows(kind){
   if(L[kind].dir === "desc") rows.reverse();
   return rows;
 }
+/** 回答の単位のタグの中身：人ごと＝人のアイコン、班ごと＝複数人のアイコン */
+const unitLabel = u => u === "班ごと" ? ic("users") + "班ごと" : ic("user") + "人ごと";
 function tagHtml(s){
   return { "受付中": '<span class="tag open">受付中</span>', "公開待ち": '<span class="tag wait">公開待ち</span>', "生成中": '<span class="tag gen">作成中…</span>',
     "エラー": '<span class="tag err">エラー</span>', "締め切り": '<span class="tag closed">締め切り</span>' }[s.status] || esc(s.status);
@@ -536,7 +538,7 @@ function rowHtml(s){
   const kiTag = kiView === "all" || kiOf(s) !== CUR_KI ? `<span class="ki">${kiOf(s)}期</span>` : "";
   return `<div class="li c ${isClosed(s) ? "closed" : ""}">
       <div class="tg">${tagHtml(s)}</div>
-      <div class="t">${esc(s.title)}<small>${kiTag}${tab === "all" && roleName(s.roleId) ? `<span class="role">${esc(roleName(s.roleId))}</span>` : ""}<span class="unit">${s.unit === "班ごと" ? "班ごと" : "人ごと"}</span>${s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s.status === "公開待ち" && s.publishAt ? `<span class="meta">公開 ${fmt(s.publishAt)}</span>` : ""}${s.author ? `<span class="meta">作成 ${esc(s.author)}</span>` : ""}</small></div>
+      <div class="t">${esc(s.title)}<small>${kiTag}${tab === "all" && roleName(s.roleId) ? `<span class="role">${esc(roleName(s.roleId))}</span>` : ""}<span class="unit">${unitLabel(s.unit)}</span>${s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s.status === "公開待ち" && s.publishAt ? `<span class="meta">公開 ${fmt(s.publishAt)}</span>` : ""}${s.author ? `<span class="meta">作成 ${esc(s.author)}</span>` : ""}</small></div>
       <div class="prog">${s.status === "公開待ち" || s.status === "生成中" ? '<span class="muted">公開前</span>' : `<span class="bar"><span style="width:${rate(s)}%"></span></span><b>${rate(s)}%</b><small>${s.answered} / ${s.total}${s.unit === "班ごと" ? "班" : "名"}${s.guest ? `＋リスト外${s.guest}` : ""}</small>`}</div>
       <div class="dl">${fmtDl(s.deadline)}${s.status === "受付中" ? leftHtml(s.deadline) : ""}</div>
       <div class="acts">${actsHtml(s)}</div></div>`;
@@ -828,7 +830,7 @@ function renderDetail(id){
     (q.answers.length ? q.answers.map(a => `<div class="r"><b>${esc(a.label)}</b>${esc(a.value)}</div>`).join("") : `<div class="r muted">まだ回答はありません</div>`) + `</div>`).join("");
   const rn = s ? roleName(s.roleId) : "";
   document.getElementById("app").innerHTML = `<button class="btn gray" onclick="view=null;render()">‹ 一覧に戻る</button>
-    <div class="hello dtitle" style="margin-top:16px;margin-bottom:10px">${esc(m.title)}<span class="dki">${s ? kiOf(s) + "期・" : ""}${esc(m.unit)}</span><span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}</span></div>
+    <div class="hello dtitle" style="margin-top:16px;margin-bottom:10px">${esc(m.title)}${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}<span class="unit">${unitLabel(m.unit)}</span>${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}</span></div>
     <div class="dmeta">
       <div class="dm"><span class="dm-l">締め切り</span><span class="dm-v">${fmtDl(m.deadline)}</span></div>
       <div class="dm"><span class="dm-l">役職</span><span class="dm-v">${rn ? esc(rn) : '<span class="muted">未設定</span>'}</span></div>
