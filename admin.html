@@ -28,6 +28,13 @@
 .kibar .rolelb{margin:0 0 0 16px}
 .kibar .rolesel{max-width:100%}
 .pubclr{font-size:12px;margin-left:8px}
+/* 回答一覧の上の概要：項目名と中身を並べたカード */
+.dmeta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.dm{display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:8px 14px;min-width:96px}
+.dm-l{font-size:11px;color:#888}
+.dm-v{font-size:15px;font-weight:bold;color:#333}
+.dm-v .tag{font-size:12px;align-self:flex-start}
+.dm-v .secret,.dm-v .guest{font-weight:normal}
 /* 回答一覧の未回答：班ごとに1行ずつ */
 .panel.fold.unans summary{font-size:20px}
 .ugroups{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}
@@ -813,7 +820,15 @@ function renderDetail(id){
     (q.answers.length ? q.answers.map(a => `<div class="r"><b>${esc(a.label)}</b>${esc(a.value)}</div>`).join("") : `<div class="r muted">まだ回答はありません</div>`) + `</div>`).join("");
   const rn = s ? roleName(s.roleId) : "";
   document.getElementById("app").innerHTML = `<button class="btn gray" onclick="view=null;render()">‹ 一覧に戻る</button>
-    <div class="hello" style="margin-top:16px">${esc(m.title)}<small>${s ? kiOf(s) + "期　" : ""}${rn ? "役職：" + esc(rn) + "　" : ""}締め切り：${fmtDl(m.deadline)}　状態：${esc(m.status)}　回答の単位：${esc(m.unit)}</small></div>
+    <div class="hello" style="margin-top:16px;margin-bottom:10px">${esc(m.title)}</div>
+    <div class="dmeta">
+      <div class="dm"><span class="dm-l">状態</span><span class="dm-v">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}</span></div>
+      <div class="dm"><span class="dm-l">締め切り</span><span class="dm-v">${fmtDl(m.deadline)}</span></div>
+      ${s ? `<div class="dm"><span class="dm-l">期</span><span class="dm-v">${kiOf(s)}期</span></div>` : ""}
+      <div class="dm"><span class="dm-l">役職</span><span class="dm-v">${rn ? esc(rn) : '<span class="muted">未設定</span>'}</span></div>
+      <div class="dm"><span class="dm-l">回答の単位</span><span class="dm-v">${esc(m.unit)}</span></div>
+      ${s && (s.secret || s.allowGuest) ? `<div class="dm"><span class="dm-l">設定</span><span class="dm-v">${s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}</span></div>` : ""}
+    </div>
     <div class="panel" style="text-align:center"><div class="donut">${m.rate}%</div>
       <div class="muted">${m.answered} / ${m.total}${unitW} 回答${m.guest ? `　＋ リスト外の回答 ${m.guest}件（回答率には入れていません）` : ""}</div>
       <div class="bar" style="max-width:400px;margin:12px auto 0"><span style="width:${m.rate}%"></span></div></div>
