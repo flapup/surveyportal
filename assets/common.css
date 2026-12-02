@@ -184,3 +184,18 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 /* アプリ名（ロゴ＋タイトル）を押すと、読み込み直してトップに戻る */
 header a.logo{color:#fff;text-decoration:none}
 .panel.past summary:hover::after,.panel.fold summary:hover::after{background-color:#fdf0f1}
+
+/* 上の帯：画面の上に固定し、押すと最新の情報に更新してトップに戻る */
+header{position:sticky;top:0;z-index:40;cursor:pointer;flex-wrap:nowrap}
+header .logo{font-size:17px;white-space:nowrap}
+header .logo svg{width:26px;height:26px}
+header .center{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){
+  header{padding-top:max(12px, env(safe-area-inset-top));padding-bottom:12px;padding-left:max(16px, env(safe-area-inset-left));padding-right:max(16px, env(safe-area-inset-right))}
+  header .logo{font-size:15px;gap:8px}
+  header .logo svg{width:22px;height:22px}
+  header .center{font-size:13px}
+}
+/* 新しいアンケートを作る：1行に収まる大きさ */
+.panel.fold:not(.unans) summary{font-size:17px;white-space:nowrap}
+@media(max-width:600px){.panel.fold:not(.unans) summary{font-size:15px;padding:14px 16px}}
