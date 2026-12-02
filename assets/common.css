@@ -13,15 +13,16 @@ main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
 .panel.past{background:#e9eaeb;padding:0;overflow:hidden}
 .panel.past summary{padding:16px 20px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;color:#555;font-size:17px}
 .panel.past summary::-webkit-details-marker{display:none}
-.panel.past summary::after{content:"＋ 表示する";margin-left:auto;font-size:12px;color:var(--red);white-space:nowrap}
-.panel.past details[open] summary::after{content:"－ 閉じる"}
+/* 開閉の切り替え：押せると分かるボタンの形（矢印つき） */
+.panel.past summary::after{content:"表示する";margin-left:auto;flex:none;font-size:13px;font-weight:bold;color:var(--red);white-space:nowrap;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf2030' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/14px;border:1px solid #e0b9bd;border-radius:999px;padding:5px 30px 5px 14px;line-height:1.4}
+.panel.past details[open] summary::after{content:"閉じる";background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf2030' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E")}
 .panel.past .in{padding:0 20px 16px}
 /* たたんだり開いたりできるパネル（新しいアンケートを作る） */
 .panel.fold{padding:0;overflow:hidden}
 .panel.fold summary{padding:18px 20px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;color:var(--red);font-size:20px}
 .panel.fold summary::-webkit-details-marker{display:none}
-.panel.fold summary::after{content:"＋ 開く";margin-left:auto;font-size:12px;color:var(--red)}
-.panel.fold details[open] summary::after{content:"－ 閉じる"}
+.panel.fold summary::after{content:"開く";margin-left:auto;flex:none;font-size:13px;font-weight:bold;color:var(--red);white-space:nowrap;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf2030' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/14px;border:1px solid #e0b9bd;border-radius:999px;padding:5px 30px 5px 14px;line-height:1.4}
+.panel.fold details[open] summary::after{content:"閉じる";background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf2030' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E")}
 .panel.fold .in{padding:0 20px 20px}
 .sec-note{font-size:12px;color:#777;margin:-8px 0 12px}
 .btn{background:var(--red);color:#fff;border:none;border-radius:4px;padding:11px 18px;font-size:14px;cursor:pointer;font-family:inherit}
@@ -182,3 +183,4 @@ header{padding-top:max(16px, env(safe-area-inset-top));padding-left:max(24px, en
 body{padding-bottom:env(safe-area-inset-bottom)}
 /* アプリ名（ロゴ＋タイトル）を押すと、読み込み直してトップに戻る */
 header a.logo{color:#fff;text-decoration:none}
+.panel.past summary:hover::after,.panel.fold summary:hover::after{background-color:#fdf0f1}
