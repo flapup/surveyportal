@@ -7,7 +7,7 @@ window.SP_CONFIG = {
   gasUrl: "https://script.google.com/macros/s/AKfycbxlobX-nDmRB6U_7RGvdbz6PvJIVp-ag2uqHIioYiuJhmhlKwpX1jTQMxeca5s2-HGq/exec",
 
   // 作る人の画面の「設定」→「使い方ガイドを開く」で開くページ（Notionのユーザーガイドを「Webで公開」したURL）。空ならメニューに出ない
-  guideUrl: "",
+  guideUrl: "https://flapup-asanpo.notion.site/41be2fd7d79b81028c9fde9b720f44d0",
 
   // 上の帯に出るアプリ名と、画面のタイトル
   appName: "Survey Portal",
