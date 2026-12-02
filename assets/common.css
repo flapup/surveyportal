@@ -199,3 +199,6 @@ header .center{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:e
 /* 新しいアンケートを作る：1行に収まる大きさ */
 .panel.fold:not(.unans) summary{font-size:17px;white-space:nowrap}
 @media(max-width:600px){.panel.fold:not(.unans) summary{font-size:15px;padding:14px 16px}}
+/* 上の帯の中身を、下の画面の幅（最大1000px）にそろえて、左右に余白をとる */
+header{padding-left:max(28px, calc((100vw - 1000px) / 2 + 16px), env(safe-area-inset-left));padding-right:max(28px, calc((100vw - 1000px) / 2 + 16px), env(safe-area-inset-right))}
+@media(max-width:600px){header{padding-left:max(22px, env(safe-area-inset-left));padding-right:max(22px, env(safe-area-inset-right))}}
