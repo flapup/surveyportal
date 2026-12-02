@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest-admin.webmanifest">
-<meta name="theme-color" content="#cf2030">
+<meta name="theme-color" content="#373530">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -28,6 +28,8 @@
 .kibar .rolelb{margin:0 0 0 16px}
 .kibar .rolesel{max-width:100%}
 .pubclr{font-size:12px;margin-left:8px}
+/* 作る人の画面はヘッダーをNotionの黒にして、回答する人の画面と見分ける */
+header{background:#373530}
 .kibar .setbtn{margin-left:auto;white-space:nowrap}
 .setmenu{width:340px;max-width:calc(100vw - 16px)}
 .actmenu.setmenu button{display:flex;flex-wrap:wrap;align-items:center;line-height:1.4}
@@ -69,7 +71,7 @@
 </head>
 <body>
 <header>
-  <a class="logo" href="admin.html" title="読み込み直してトップに戻る"><svg viewBox="11 5 42 52" aria-hidden="true"><rect x="15" y="12" width="34" height="42" rx="5" fill="#fff"/><rect x="24" y="8" width="16" height="9" rx="3" fill="#fff" stroke="#cf2030" stroke-width="3"/><rect x="21" y="36" width="6" height="11" rx="1.5" fill="#cf2030"/><rect x="29" y="29" width="6" height="18" rx="1.5" fill="#cf2030"/><rect x="37" y="23" width="6" height="24" rx="1.5" fill="#cf2030"/></svg>Survey Portal</a>
+  <a class="logo" href="admin.html" title="読み込み直してトップに戻る"><svg viewBox="11 5 42 52" aria-hidden="true"><rect x="15" y="12" width="34" height="42" rx="5" fill="#fff"/><rect x="24" y="8" width="16" height="9" rx="3" fill="#fff" stroke="#373530" stroke-width="3"/><rect x="21" y="36" width="6" height="11" rx="1.5" fill="#cf2030"/><rect x="29" y="29" width="6" height="18" rx="1.5" fill="#cf2030"/><rect x="37" y="23" width="6" height="24" rx="1.5" fill="#cf2030"/></svg>Survey Portal</a>
   <div class="center">アンケート管理</div>
   <button class="btn gray sm" onclick="view=null;load()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>最新にする</button>
 </header>
