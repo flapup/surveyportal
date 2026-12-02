@@ -28,6 +28,12 @@
 .kibar .rolelb{margin:0 0 0 16px}
 .kibar .rolesel{max-width:100%}
 .pubclr{font-size:12px;margin-left:8px}
+/* 見出しとチェックを1行に並べる（作成欄のリスト外・回答の表示） */
+.inl{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;grid-column:1/-1;min-height:34px;margin:2px 0 6px}
+.inl .inl-lb{flex:none;width:8.5em;font-size:13px;color:#555}
+.inl .inl-lb .ic{margin-right:.3em;color:#888}
+.inl .chk{margin:0}
+@media(max-width:600px){.inl .inl-lb{width:auto}}
 /* 作る人の画面はヘッダーをNotionの黒にして、回答する人の画面と見分ける */
 header{background:#373530}
 .kibar .setbtn{margin-left:auto;white-space:nowrap}
@@ -371,10 +377,10 @@ function renderList(){
         <div><label>作成者 <span class="req">必須</span></label><input id="author" placeholder="お名前" value="${esc(localStorage.getItem(AUTHOR_KEY) || "")}" oninput="checkReady()"></div>
       </div>
       <div class="form-grid">
-        <div><label>リスト外の回答</label><label class="chk"><input type="checkbox" id="guest"> 名簿にない人も回答できるようにする</label></div>
+        <div class="inl"><span class="inl-lb">リスト外の回答</span><label class="chk"><input type="checkbox" id="guest"> 名簿にない人も回答できるようにする</label></div>
       </div>
       <div class="form-grid">
-        <div><label>${ic("lock")}回答の表示</label><label class="chk"><input type="checkbox" id="secret"> 回答を非表示にする（管理者だけ確認可能）</label></div>
+        <div class="inl"><span class="inl-lb">${ic("lock")}回答の表示</span><label class="chk"><input type="checkbox" id="secret"> 回答を非表示にする（管理者だけ確認可能）</label></div>
       </div>
       <div class="form-grid">
         <div><label>期</label>${kiSelect("kiSel", CUR_KI)}</div>
