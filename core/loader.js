@@ -6,8 +6,8 @@
  *
  * 使い方（会社ごとの index.html / admin.html の head の中）：
  *   <script src="config.js"></script>
- *   <script src="https://hiromisleet-dot.github.io/surveyportal/core/loader.js" data-page="answer"></script>  ← 回答する人
- *   <script src="https://hiromisleet-dot.github.io/surveyportal/core/loader.js" data-page="admin"></script>   ← 作る人
+ *   <script src="https://flapup.github.io/surveyportal/core/loader.js" data-page="answer"></script>  ← 回答する人
+ *   <script src="https://flapup.github.io/surveyportal/core/loader.js" data-page="admin"></script>   ← 作る人
  *
  * 本体を直したら、下の CORE_VERSION を上げる（ブラウザに古いファイルが残らないようにするため）。
  */
