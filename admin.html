@@ -37,6 +37,7 @@
 .dm-v .tag{font-size:12px}
 .dtitle{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
 .dki{font-size:14px;font-weight:normal;color:#888;margin-left:-4px}
+@media(max-width:600px){.dki{margin-left:0}}
 .dtags{align-self:center}
 .dtags{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 .dtags .tag{font-size:13px}
@@ -827,11 +828,10 @@ function renderDetail(id){
     (q.answers.length ? q.answers.map(a => `<div class="r"><b>${esc(a.label)}</b>${esc(a.value)}</div>`).join("") : `<div class="r muted">まだ回答はありません</div>`) + `</div>`).join("");
   const rn = s ? roleName(s.roleId) : "";
   document.getElementById("app").innerHTML = `<button class="btn gray" onclick="view=null;render()">‹ 一覧に戻る</button>
-    <div class="hello dtitle" style="margin-top:16px;margin-bottom:10px">${esc(m.title)}${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}</span></div>
+    <div class="hello dtitle" style="margin-top:16px;margin-bottom:10px">${esc(m.title)}<span class="dki">${s ? kiOf(s) + "期・" : ""}${esc(m.unit)}</span><span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}</span></div>
     <div class="dmeta">
       <div class="dm"><span class="dm-l">締め切り</span><span class="dm-v">${fmtDl(m.deadline)}</span></div>
       <div class="dm"><span class="dm-l">役職</span><span class="dm-v">${rn ? esc(rn) : '<span class="muted">未設定</span>'}</span></div>
-      <div class="dm"><span class="dm-l">回答の単位</span><span class="dm-v">${esc(m.unit)}</span></div>
     </div>
     <div class="panel" style="text-align:center"><div class="donut">${m.rate}%</div>
       <div class="muted">${m.answered} / ${m.total}${unitW} 回答${m.guest ? `　＋ リスト外の回答 ${m.guest}件（回答率には入れていません）` : ""}</div>
