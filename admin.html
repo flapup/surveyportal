@@ -61,6 +61,14 @@
 /* 作る人の画面はヘッダーをNotionの黒にして、回答する人の画面と見分ける */
 header{background:#373530}
 .kibar .setbtn{margin-left:auto;white-space:nowrap}
+/* スマホ：期・役職・設定を1行に収める（見出しの文字と「今期は○期です」は省き、設定は歯車だけにする） */
+@media(max-width:600px){
+  .kibar{flex-wrap:nowrap;gap:6px}
+  .kibar .kilb,.kibar .now,.kibar .rolelb,.kibar .setbtn .wide{display:none}
+  .kibar select{flex:1 1 0;min-width:0;padding:8px 6px;font-size:14px}
+  .kibar .setbtn{flex:none;margin-left:0;padding:8px 10px}
+  .kibar .setbtn .ic{margin-right:0}
+}
 .setmenu{width:340px;max-width:calc(100vw - 16px)}
 .actmenu.setmenu button{display:flex;flex-wrap:wrap;align-items:center;line-height:1.4}
 .actmenu.setmenu button small{display:block;flex-basis:100%;font-size:11px;color:#888;margin:2px 0 0 1.45em}
@@ -357,11 +365,11 @@ function kiBarHtml(){
   DATA.forEach(s => { kis[kiOf(s)] = true; });
   kis[CUR_KI] = true;
   const list = Object.keys(kis).map(Number).sort((a, b) => b - a);
-  return `<div class="kibar"><label style="margin:0">表示する期</label>
+  return `<div class="kibar"><label class="kilb" style="margin:0">表示する期</label>
     <select onchange="setKiView(this.value)">
       ${list.map(k => `<option value="${k}" ${kiView === k ? "selected" : ""}>${k}期${k === CUR_KI ? "（今期）" : ""}</option>`).join("")}
       <option value="all" ${kiView === "all" ? "selected" : ""}>すべての期</option>
-    </select><span class="now">今期は${CUR_KI}期です</span>${tabsHtml()}<button class="btn gray sm setbtn" onclick="openSettingsMenu(event)">${ic("gear")}設定${ic("down")}</button></div>`;
+    </select><span class="now">今期は${CUR_KI}期です</span>${tabsHtml()}<button class="btn gray sm setbtn" onclick="openSettingsMenu(event)" title="設定">${ic("gear")}<span class="wide">設定</span>${ic("down")}</button></div>`;
 }
 function tabsHtml(){
   if(!ROLES.length) return "";
