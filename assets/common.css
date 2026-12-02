@@ -25,12 +25,12 @@ main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
 .panel.fold details[open] summary::after{content:"閉じる";background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf2030' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E")}
 .panel.fold .in{padding:0 20px 20px}
 .sec-note{font-size:12px;color:#777;margin:-8px 0 12px}
-.btn{background:var(--red);color:#fff;border:none;border-radius:4px;padding:11px 18px;font-size:14px;cursor:pointer;font-family:inherit}
+.btn{background:var(--red);color:#fff;border:none;border-radius:10px;padding:11px 18px;font-size:14px;cursor:pointer;font-family:inherit}
 .btn:hover{background:var(--dark)}
 .btn.gray{background:#fff;color:var(--red);border:1px solid var(--line)}
 .btn.sm{padding:8px 12px;font-size:13px}
 .btn:disabled{background:#ccc;cursor:default}
-.outline{display:block;width:100%;background:#fff;border:1px solid var(--line);border-radius:4px;color:var(--red);font-weight:bold;font-size:15px;padding:14px;cursor:pointer;margin-bottom:10px;font-family:inherit}
+.outline{display:block;width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--red);font-weight:bold;font-size:15px;padding:14px;cursor:pointer;margin-bottom:10px;font-family:inherit}
 .outline:hover{background:#fdf0f1}
 label{font-size:13px;color:#555}
 select,input,textarea{width:100%;padding:10px;border:1px solid #ccc;border-radius:4px;font-size:15px;margin:6px 0 12px;background:#fff;font-family:inherit}
@@ -81,7 +81,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=datetime-local]::-webki
 .li.c{grid-template-columns:90px minmax(0,1fr) auto auto;grid-template-areas:"tg t t t" "pr pr dl ac";gap:6px 12px}
 .li.c .tg{grid-area:tg}.li.c .t{grid-area:t}.li.c .prog{grid-area:pr;max-width:420px}.li.c .dl{grid-area:dl}.li.c .acts{grid-area:ac}
 .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
-.mini{background:var(--red);color:#fff;border:none;border-radius:4px;padding:7px 12px;font-size:12px;cursor:pointer;white-space:nowrap;font-family:inherit}
+.mini{background:var(--red);color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:12px;cursor:pointer;white-space:nowrap;font-family:inherit}
 .mini:hover{background:var(--dark)}
 .mini.gray{background:#fff;color:var(--red);border:1px solid #ddd}
 .mini.gray:hover{background:#fdf0f1}
