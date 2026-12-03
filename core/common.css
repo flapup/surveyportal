@@ -175,7 +175,7 @@ header .logo svg{width:30px;height:30px;flex:none}
 .search{position:relative;flex:1;min-width:0}
 .search .ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#999;pointer-events:none}
 .search input{width:100%;padding-left:36px;margin:0}
-.tile .lb .ic{color:#888;margin-right:.35em}
+.tile .lb .ic{color:var(--red);margin-right:.35em}
 label > .ic{margin-right:.3em;color:#888}
 
 /* アプリとして開いたとき：iPhoneの上の切り欠き・下のバーに重ならないようにする */
@@ -247,3 +247,6 @@ header{padding-left:max(28px, calc((100vw - 1000px) / 2 + 16px), env(safe-area-i
 
 /* スマホ・タブレットで入力欄を押したときに画面が拡大しないよう、文字を16px以上にする（iPhoneは16px未満だと拡大する） */
 @media (max-width:900px), (pointer:coarse){ select,input,textarea{font-size:16px} }
+
+/* 見出しは文字を黒、アイコンだけ赤にする */
+.panel h2 .ic,.panel.fold summary .ic,.panel.past summary .ic,.sumt .ic,.sh-title .ic{color:var(--red)}
