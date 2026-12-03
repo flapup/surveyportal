@@ -454,16 +454,16 @@ function renderList(){
       <p id="needMsg" class="need">必要事項をすべて入力してください</p>
       <button class="btn" id="createBtn" onclick="createSurvey()" disabled>作成する</button>
       <p class="muted">作成すると、名前のプルダウン入りのGoogleフォームができます。完了の画面に出るリンクから、聞きたい質問を足してください。公開日時を入れた場合は、その時刻まで「公開待ち」になります（最大15分遅れます）。期は今期が最初から入っています。次の期のアンケートを先に作るときは切り替えてください。</p></div></details></div>
-    <div class="panel fold dashfold"><details ${showDash ? "open" : ""} ontoggle="showDash=this.open;store.set(DASH_KEY,this.open)"><summary><span class="sl">${ic("chart")}メンバー回答状況${tab === "all" ? "" : `（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}）`}</span></summary><div class="in">
+    <div class="panel fold dashfold"><details ${showDash ? "open" : ""} ontoggle="showDash=this.open;store.set(DASH_KEY,this.open)"><summary><span class="sl">${ic("chart")}メンバー回答状況${tab === "all" ? "" : `<span class="cnt">（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}）</span>`}</span></summary><div class="in">
       <div class="dash" style="margin-bottom:0">
         <div class="tile"><div class="lb">${ic("inbox")}受付中のアンケート</div><div class="num">${curOpen.length}<small>件</small></div><div class="sub">今期（${CUR_KI}期）の締め切り済み ${curClosedN}件</div></div>
         <div class="tile"><div class="lb">${ic("clock")}まだ全員が回答していないアンケート</div><div class="num">${notAll}<small>件</small></div><div class="sub">受付中 ${curOpen.length}件のうち</div></div>
       </div>
     </div></details></div>
-    <div class="panel fold"><details ${showOpenList ? "open" : ""} ontoggle="showOpenList=this.open;store.set(OPENLIST_KEY,this.open)"><summary><span class="sl">${ic("inbox")}受付中・公開待ちのアンケート（${kiName}・${list.filter(s => !isClosed(s)).length}件）</span></summary><div class="in">
+    <div class="panel fold"><details ${showOpenList ? "open" : ""} ontoggle="showOpenList=this.open;store.set(OPENLIST_KEY,this.open)"><summary><span class="sl">${ic("inbox")}受付中・公開待ちのアンケート<span class="cnt">（${kiName}・${list.filter(s => !isClosed(s)).length}件）</span></span></summary><div class="in">
 ${toolHtml("open")}
       <div id="list_open">${listHtml("open")}</div></div></details></div>
-    <div class="panel past"><details ${showClosed ? "open" : ""} ontoggle="showClosed=this.open"><summary>${ic("lock")}締め切り済みのアンケート（${kiName}・${closedN}件）</summary>
+    <div class="panel past"><details ${showClosed ? "open" : ""} ontoggle="showClosed=this.open"><summary><span>${ic("lock")}締め切り済みのアンケート<span class="cnt">（${kiName}・${closedN}件）</span></span></summary>
       <div class="in">${toolHtml("closed")}<div id="list_closed">${listHtml("closed")}</div></div></details></div>
 `;
 }
@@ -891,7 +891,7 @@ function renderDetail(id){
     <div class="panel" style="text-align:center"><div class="donut">${m.rate}%</div>
       <div class="muted">${m.answered} / ${m.total}${unitW} 回答${m.guest ? `　＋ リスト外の回答 ${m.guest}件（回答率には入れていません）` : ""}</div>
       <div class="bar" style="max-width:400px;margin:12px auto 0"><span style="width:${m.rate}%"></span></div></div>
-    <div class="panel fold unans"><details ${showUnans ? "open" : ""} ontoggle="showUnans=this.open"><summary><span>${ic("users")}未回答の${m.unit === "班ごと" ? "班" : "方"}（${m.unanswered.length}${unitW}）</span></summary><div class="in">
+    <div class="panel fold unans"><details ${showUnans ? "open" : ""} ontoggle="showUnans=this.open"><summary><span>${ic("users")}未回答の${m.unit === "班ごと" ? "班" : "方"}<span class="cnt">（${m.unanswered.length}${unitW}）</span></span></summary><div class="in">
       ${m.unanswered.length ? unansHtml(m) + `<button class="btn" onclick="remindModal(remindText(SUM.title, SUM.deadline, SUM.unanswered, SUM.unit))">${ic("bell")}リマインド文を作る</button>` : `<div class="empty">全員回答済みです！</div>`}</div></details></div>
     <div class="panel"><h2>回答の集計（${m.answered}${unitW}）</h2>
       ${m.questions.length ? "" : `<div class="empty">お名前以外の質問がまだありません。フォームの編集画面から質問を足してください。</div>`}
