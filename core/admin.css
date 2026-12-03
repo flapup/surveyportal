@@ -107,3 +107,18 @@
 .dtitle-pop{margin:0 0 10px}
 .dtitle-pop .dki{margin-left:0}
 .sh-body .panel{margin-left:0;margin-right:0}
+
+/* アンケートのカード：押すと回答一覧。右上の≡でメニュー */
+.li.c.adm{cursor:pointer;grid-template-columns:90px minmax(0,1fr) auto 40px;grid-template-areas:"tg t t ac" "pr pr dl ac";position:relative}
+.li.c.adm:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.li.c.adm .acts{grid-area:ac;align-self:start;justify-self:end}
+.cardmenu{width:40px;height:40px;border:0;background:transparent;border-radius:10px;color:#787774;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;margin:-6px -8px 0 0}
+.cardmenu:hover{background:#f1f1ef;color:#37352f}
+.cardmenu .ic{width:20px;height:20px;margin:0}
+@media(max-width:900px){
+  .li.c.adm{grid-template-columns:auto minmax(0,1fr) 40px;grid-template-areas:"tg dl ac" "t t t" "pr pr pr"}
+}
+.actmenu{z-index:75}
+/* 回答一覧の読み込み中は、はじめから大きく出しておく（読み込んだあとに急に広がらないように） */
+.sh-loading{min-height:calc(100vh - 125px);display:flex;align-items:center;justify-content:center}
+@media(max-width:600px){ .sh-loading{min-height:calc(100vh - 130px)} }

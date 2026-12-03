@@ -74,6 +74,8 @@ const ICONS = {
  "expand": "<path d=\"M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7\"/>",
  "shrink": "<path d=\"M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7\"/>",
  "back": "<path d=\"M15 18l-6-6 6-6\"/>",
+ "send": "<path d=\"M22 2 11 13\"/><path d=\"M22 2 15 22l-4-9-9-4 20-7z\"/>",
+ "menu": "<path d=\"M4 6h16M4 12h16M4 18h16\"/>",
 };
 /** アイコンのSVGを返す。ic("lock") のように使う */
 function ic(name){
@@ -102,7 +104,7 @@ function sheetHost(lv){
 }
 const sheetIsOpen = lv => !!(SH[lv] && SH[lv].ov && SH[lv].ov.isConnected && !SH[lv].closing);
 /** ポップアップを開く（同じ段が開いていれば、動きなしで中身だけ入れ替える） */
-function sheetOpen(lv, title, body, foot, onClose){
+function sheetOpen(lv, title, body, foot, onClose, menu){
   const cur = SH[lv];
   if(cur && cur.timer){ clearTimeout(cur.timer); cur.timer = null; }
   const swap = cur && cur.ov && cur.ov.isConnected;
@@ -112,7 +114,7 @@ function sheetOpen(lv, title, body, foot, onClose){
     host.innerHTML = `<div class="sh-ov lv${lv}"><div class="sh" role="dialog" aria-modal="true">
       <div class="sh-grab"><span></span></div>
       <div class="sh-head"><button type="button" class="sh-btn sh-full" aria-label="画面いっぱいに広げる" onclick="sheetFull(${lv})">${ic("expand")}</button>
-        <div class="sh-title"></div><button type="button" class="sh-btn sh-x" aria-label="閉じる" onclick="sheetClose(${lv}, true)">${ic("close")}</button></div>
+        <div class="sh-title"></div><button type="button" class="sh-btn sh-menu" aria-label="メニュー" style="display:none">${ic("menu")}</button><button type="button" class="sh-btn sh-x" aria-label="閉じる" onclick="sheetClose(${lv}, true)">${ic("close")}</button></div>
       <div class="sh-body"></div><div class="sh-foot"></div></div></div>`;
     const ov = host.firstElementChild;
     SH[lv] = { ov: ov, box: ov.firstElementChild, title: title, timer: null, closing: false, onClose: onClose || null };
@@ -122,11 +124,15 @@ function sheetOpen(lv, title, body, foot, onClose){
   }
   const s = SH[lv];
   s.title = title; s.onClose = onClose || s.onClose; s.closing = false;
+  const h0 = swap ? s.box.getBoundingClientRect().height : 0;
   s.box.querySelector(".sh-title").innerHTML = title || "";
+  const mb = s.box.querySelector(".sh-menu");
+  if(menu){ mb.setAttribute("onclick", menu); mb.style.display = ""; } else { mb.removeAttribute("onclick"); mb.style.display = "none"; }
   s.box.querySelector(".sh-body").innerHTML = body;
   const f = s.box.querySelector(".sh-foot");
   f.innerHTML = foot || ""; f.style.display = foot ? "" : "none";
   restoreDraft(lv);
+  if(swap) sheetGrow(s.box, h0);
   return s.box;
 }
 /** 閉じる。byUser＝人が閉じたとき（書きかけを残す） */
@@ -139,6 +145,17 @@ function sheetClose(lv, byUser){
   if(lessMotion()) return done();
   s.ov.classList.add("out");
   s.timer = setTimeout(done, 260);
+}
+/** 中身を入れ替えて高さが変わるときは、ぱっと変えずに伸び縮みさせる */
+function sheetGrow(box, h0){
+  if(lessMotion() || box.classList.contains("full") || !h0) return;
+  const h1 = box.getBoundingClientRect().height;
+  if(Math.abs(h1 - h0) < 4) return;
+  box.style.transition = "none"; box.style.height = h0 + "px";
+  box.getBoundingClientRect();
+  box.style.transition = "height .3s cubic-bezier(.2,.8,.2,1)"; box.style.height = h1 + "px";
+  const done = () => { box.style.transition = ""; box.style.height = ""; box.removeEventListener("transitionend", done); };
+  box.addEventListener("transitionend", done); setTimeout(done, 400);
 }
 function sheetFull(lv){
   const s = SH[lv]; if(!s) return;

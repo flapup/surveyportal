@@ -490,21 +490,24 @@ function tagHtml(s){
     "エラー": '<span class="tag err">エラー</span>', "締め切り": '<span class="tag closed">締め切り</span>' }[s.status] || esc(s.status);
 }
 /** 各行のボタン。よく使うボタンを1つだけ出し、ほかは「その他 ▾」のメニューにまとめる */
+/** カードの右上のメニューボタン（≡）。押すと「その他」の中身を出す */
 function actsHtml(s){
-  const b = (cls, fn, label) => `<button class="mini ${cls}" onclick="${fn}('${s.id}')">${label}</button>`;
-  const more = `<button class="mini gray" onclick="openActMenu(event,'${s.id}')">その他${ic("down")}</button>`;
-  switch(s.status){
-    case "公開待ち": return b("", "publishNow", "今すぐ公開") + more;
-    case "受付中":   return b("", "openDetail", "回答一覧") + more;
-    case "締め切り": return b("", "openDetail", "回答一覧") + more;
-    case "エラー":   return `<span class="muted">作成に失敗しました</span>` + b("gray", "removeSurvey", "削除");
-    default:         return `<button class="mini" disabled>準備中</button>` + b("gray", "removeSurvey", "削除");
-  }
+  return `<button type="button" class="cardmenu" aria-label="メニュー" title="メニュー" onclick="openActMenu(event,'${s.id}')">${ic("menu")}</button>`;
+}
+/** カードを押したら回答一覧を開く（中のボタンを押したときは、そのボタンの動きだけ） */
+function cardOpen(ev, id){
+  if(ev.target.closest("button, a, input, select, label")) return;
+  const s = find(id); if(!s) return;
+  if(s.status === "生成中"){ toast("フォームを作成中です。少し待ってから上の帯を押してください"); return; }
+  if(s.status === "エラー"){ toast("作成に失敗したアンケートです。メニューから削除して作り直してください"); return; }
+  openDetail(id);
 }
 /** 「その他」メニューの中身（状態ごと） */
 function actMenuItems(s){
   const it = (fn, label, cls) => ({ fn: fn, label: label, cls: cls || "" });
   const items = [];
+  if(s.status === "生成中" || s.status === "エラー") return [it("removeSurvey", ic("trash") + "削除", "danger")];
+  if(s.status === "公開待ち") items.push(it("publishNow", ic("send") + "今すぐ公開"));
   if(s.status === "受付中") items.push(it("copyRemind", ic("bell") + "リマインド文"));
   if((s.status === "受付中" || s.status === "公開待ち") && s.formUrl) items.push(it("formLinkModal", ic("link") + "フォームのURLをコピー"));
   if(s.status === "締め切り") items.push(it("reopen", ic("undo") + "受付を再開"));
@@ -579,7 +582,7 @@ window.addEventListener("resize", closeActMenu);
 function editQuestions(id){ const s = find(id); if(s && s.editUrl) openFormWin(s.editUrl); }
 function rowHtml(s){
   const kiTag = kiView === "all" || kiOf(s) !== CUR_KI ? `<span class="ki">${kiOf(s)}期</span>` : "";
-  return `<div class="li c ${isClosed(s) ? "closed" : ""}">
+  return `<div class="li c adm ${isClosed(s) ? "closed" : ""}" role="button" tabindex="0" onclick="cardOpen(event,'${s.id}')" onkeydown="if(event.key==='Enter')cardOpen(event,'${s.id}')">
       <div class="tg">${tagHtml(s)}</div>
       <div class="t">${esc(s.title)}<small>${kiTag}${tab === "all" && roleName(s.roleId) ? `<span class="role">${esc(roleName(s.roleId))}</span>` : ""}<span class="unit">${unitLabel(s.unit)}</span>${s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s.status === "公開待ち" && s.publishAt ? `<span class="meta">公開 ${fmt(s.publishAt)}</span>` : ""}${s.author ? `<span class="meta">作成 ${esc(s.author)}</span>` : ""}</small></div>
       <div class="prog">${s.status === "公開待ち" || s.status === "生成中" ? '<span class="muted">公開前</span>' : `<span class="bar"><span style="width:${rate(s)}%"></span></span><b>${rate(s)}%</b><small>${s.answered} / ${s.total}${s.unit === "班ごと" ? "班" : "名"}${s.guest ? `＋リスト外${s.guest}` : ""}</small>`}</div>
@@ -834,14 +837,14 @@ async function openDetail(id, fresh){
   const keepScroll = DETAIL === id ? (document.querySelector("#sheet1 .sh-body") || {}).scrollTop : 0;
   DETAIL = id; SUM = null;
   const close = () => { DETAIL = null; SUM = null; };
-  sheetOpen(1, esc(s ? s.title : "回答一覧"), `<div class="loading">集計中…</div>`, "", close);
+  sheetOpen(1, esc(s ? s.title : "回答一覧"), `<div class="loading sh-loading">集計中…</div>`, "", close, `openActMenu(event,'${id}')`);
   try {
     const r = await api("apiSummary", id, !!fresh);
     if(DETAIL !== id) return;
     SUM = r; renderDetail(id);
     if(keepScroll){ const b = document.querySelector("#sheet1 .sh-body"); if(b) b.scrollTop = keepScroll; }
   } catch(e){
-    if(DETAIL === id) sheetOpen(1, esc(s ? s.title : "回答一覧"), `<div class="empty">読み込みに失敗しました：${esc(errMsg(e))}<br><br><button class="btn" onclick="openDetail('${id}')">もう一度読み込む</button></div>`, "", close);
+    if(DETAIL === id) sheetOpen(1, esc(s ? s.title : "回答一覧"), `<div class="empty">読み込みに失敗しました：${esc(errMsg(e))}<br><br><button class="btn" onclick="openDetail('${id}')">もう一度読み込む</button></div>`, "", close, `openActMenu(event,'${id}')`);
   }
 }
 // ----- 回答一覧：未回答の一覧（班ごとにまとめる。開閉できる） -----
@@ -901,7 +904,7 @@ function renderDetail(id){
       <button class="btn sm" onclick="csvExport('${id}')">${ic("download")}CSVで出力</button></div>
     ${m.status === "受付中" ? `<button class="outline" onclick="closeSurvey('${id}')">このアンケートを締め切る</button>
       <p class="muted" style="text-align:center">締め切り（${fmtDl(m.deadline)}）を過ぎると自動で締め切られます。早めに締めたいときはこのボタンを押してください。</p>`
-    : m.status === "締め切り" ? `<button class="outline" onclick="reopen('${id}')">受付を再開する</button>` : ""}`, "");
+    : m.status === "締め切り" ? `<button class="outline" onclick="reopen('${id}')">受付を再開する</button>` : ""}`, "", null, `openActMenu(event,'${id}')`);
 }
 // ----- 編集（役職・期・回答の単位） -----
 /** 編集のポップアップを出す。回答の単位は公開待ちのときだけ選べる */
