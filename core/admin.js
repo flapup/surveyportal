@@ -261,7 +261,7 @@ function restoreInputs(v){
   Object.keys(v).forEach(k => { const el = document.getElementById(k); if(el && v[k] !== undefined && v[k] !== "") el.value = v[k]; });
 }
 function render(){
-  if(view) return renderDetail(view);
+  if(view) return; // 初期設定の画面を出しているあいだは一覧を描かない
   const kept = keepInputs();
   renderList();
   restoreInputs(kept);
@@ -692,7 +692,7 @@ function finishFormEdit(){
 }
 async function runAction(label, fn, args){
   modal(`<div class="loading">${label}中…</div>`);
-  try { await api.apply(null, [fn].concat(args)); closeModal(); toast(label + "しました"); view = null; load(); }
+  try { await api.apply(null, [fn].concat(args)); closeModal(); if(DETAIL) sheetClose(1); toast(label + "しました"); view = null; load(); }
   catch(e){ modal(`<p>${label}に失敗しました：${esc(errMsg(e))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`); }
 }
 function publishNow(id){
@@ -821,12 +821,22 @@ async function copyRemind(id){
 }
 
 // ----- 詳細（集計と未回答） -----
-let SUM = null;
+let SUM = null, DETAIL = null;
+/** 回答一覧をポップアップで開く（一覧は後ろに残したまま） */
 async function openDetail(id, fresh){
-  view = id; SUM = null;
-  document.getElementById("app").innerHTML = `<div class="loading">集計中…</div>`;
-  try { SUM = await api("apiSummary", id, !!fresh); renderDetail(id); }
-  catch(e){ document.getElementById("app").innerHTML = `<div class="empty">読み込みに失敗しました：${esc(errMsg(e))}<br><br><button class="btn" onclick="view=null;render()">一覧に戻る</button></div>`; }
+  const s = find(id);
+  const keepScroll = DETAIL === id ? (document.querySelector("#sheet1 .sh-body") || {}).scrollTop : 0;
+  DETAIL = id; SUM = null;
+  const close = () => { DETAIL = null; SUM = null; };
+  sheetOpen(1, esc(s ? s.title : "回答一覧"), `<div class="loading">集計中…</div>`, "", close);
+  try {
+    const r = await api("apiSummary", id, !!fresh);
+    if(DETAIL !== id) return;
+    SUM = r; renderDetail(id);
+    if(keepScroll){ const b = document.querySelector("#sheet1 .sh-body"); if(b) b.scrollTop = keepScroll; }
+  } catch(e){
+    if(DETAIL === id) sheetOpen(1, esc(s ? s.title : "回答一覧"), `<div class="empty">読み込みに失敗しました：${esc(errMsg(e))}<br><br><button class="btn" onclick="openDetail('${id}')">もう一度読み込む</button></div>`, "", close);
+  }
 }
 // ----- 回答一覧：未回答の一覧（班ごとにまとめる。開閉できる） -----
 let showUnans = true;
@@ -866,8 +876,8 @@ function renderDetail(id){
   const tHtml = m.questions.filter(q => q.kind === "text").map(q => `<div class="txt"><div class="h">${ic("comment")}${esc(q.title)}（${q.answers.length}件）</div>` +
     (q.answers.length ? q.answers.map(a => `<div class="r"><b>${esc(a.label)}</b>${esc(a.value)}</div>`).join("") : `<div class="r muted">まだ回答はありません</div>`) + `</div>`).join("");
   const rn = s ? roleName(s.roleId) : "";
-  document.getElementById("app").innerHTML = `<button class="btn gray" onclick="view=null;render()">‹ 一覧に戻る</button>
-    <div class="hello dtitle" style="margin-top:16px;margin-bottom:10px">${esc(m.title)}${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}<span class="unit">${unitLabel(m.unit)}</span>${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}</span></div>
+  sheetOpen(1, esc(m.title), `
+    <div class="dtitle dtitle-pop">${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}<span class="unit">${unitLabel(m.unit)}</span>${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}</span></div>
     <div class="dmeta">
       <div class="dm"><span class="dm-l">締め切り</span><span class="dm-v">${fmtDl(m.deadline)}</span></div>
       <div class="dm"><span class="dm-l">役職</span><span class="dm-v">${rn ? esc(rn) : '<span class="muted">未設定</span>'}</span></div>
@@ -885,7 +895,7 @@ function renderDetail(id){
       <button class="btn sm" onclick="csvExport('${id}')">${ic("download")}CSVで出力</button></div>
     ${m.status === "受付中" ? `<button class="outline" onclick="closeSurvey('${id}')">このアンケートを締め切る</button>
       <p class="muted" style="text-align:center">締め切り（${fmtDl(m.deadline)}）を過ぎると自動で締め切られます。早めに締めたいときはこのボタンを押してください。</p>`
-    : m.status === "締め切り" ? `<button class="outline" onclick="reopen('${id}')">受付を再開する</button>` : ""}`;
+    : m.status === "締め切り" ? `<button class="outline" onclick="reopen('${id}')">受付を再開する</button>` : ""}`, "");
 }
 // ----- 編集（役職・期・回答の単位） -----
 /** 編集のポップアップを出す。回答の単位は公開待ちのときだけ選べる */

@@ -102,3 +102,8 @@
 .su-done{list-style:none;padding:0;margin:0 0 12px}
 .su-done li{display:flex;align-items:center;gap:6px;padding:4px 0}
 .su-done .ic{color:#4f9768}
+
+/* 回答一覧（ポップアップの中） */
+.dtitle-pop{margin:0 0 10px}
+.dtitle-pop .dki{margin-left:0}
+.sh-body .panel{margin-left:0;margin-right:0}

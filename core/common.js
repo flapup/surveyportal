@@ -32,8 +32,6 @@ const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 const daysLeft = s => Math.round((Date.parse(String(s).slice(0,10)+"T00:00:00") - Date.parse(todayStr()+"T00:00:00")) / 86400000);
 function leftHtml(s){ const n = daysLeft(s); if(n < 0) return ""; return `<span class="left ${n<=3?"soon":""}">（${n===0?"今日まで":"あと"+n+"日"}）</span>`; }
 function toast(t){ const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2500); }
-function closeModal(){ document.getElementById("layer").innerHTML = ""; }
-function modal(html){ document.getElementById("layer").innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`; }
 const errMsg = e => (e && e.message ? e.message : String(e)).replace(/^Error:\s*/, "");
 
 // ===== 線のアイコン（絵文字の代わり。色は文字の色に合わせる） =====
@@ -65,7 +63,11 @@ const ICONS = {
  "gear": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z\"/>",
  "book": "<path d=\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20\"/><path d=\"M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z\"/>",
  "list": "<path d=\"M8 6h13M8 12h13M8 18h13\"/><path d=\"M3 6h.01M3 12h.01M3 18h.01\"/>",
- "download": "<path d=\"M12 3v12\"/><path d=\"m7 10 5 5 5-5\"/><path d=\"M5 21h14\"/>"
+ "download": "<path d=\"M12 3v12\"/><path d=\"m7 10 5 5 5-5\"/><path d=\"M5 21h14\"/>",
+ "close": "<path d=\"M18 6 6 18M6 6l12 12\"/>",
+ "expand": "<path d=\"M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7\"/>",
+ "shrink": "<path d=\"M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7\"/>",
+ "back": "<path d=\"M15 18l-6-6 6-6\"/>",
 };
 /** アイコンのSVGを返す。ic("lock") のように使う */
 function ic(name){
@@ -77,3 +79,154 @@ if("serviceWorker" in navigator && location.protocol === "https:"){
   const reg = () => navigator.serviceWorker.register("sw.js").catch(() => {}); // sw.js は会社ごとのサイトに置く
   if(document.readyState === "complete") reg(); else window.addEventListener("load", reg);
 }
+
+// ===== ポップアップ（共通ルール「アプリのポップアップの動きと操作」に合わせる） =====
+// 段は2つ：1＝詳しい画面（回答一覧など）、2＝その上に重ねる確認・編集など（modal() で開く）。
+// PC は真ん中、スマホ（幅600px以下）は下からせり上がる。つまみと見出しの帯を上へスライドで画面いっぱい、下へで閉じる。
+// 閉じる：右上の×・まわりの暗い所・下へスライド・Esc・画面の左はしからの右スワイプ。人が閉じたときは書きかけを残す。
+const SH = {};      // 段ごとの { ov, box, title, timer }
+const DRAFTS = {};  // 見出しごとの書きかけ { 入力欄のid: 値 }
+const isPhone = () => matchMedia("(max-width:600px)").matches;
+const lessMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function sheetHost(lv){
+  if(lv === 2) return document.getElementById("layer");
+  let h = document.getElementById("sheet1");
+  if(!h){ h = document.createElement("div"); h.id = "sheet1"; document.body.appendChild(h); }
+  return h;
+}
+const sheetIsOpen = lv => !!(SH[lv] && SH[lv].ov && SH[lv].ov.isConnected && !SH[lv].closing);
+/** ポップアップを開く（同じ段が開いていれば、動きなしで中身だけ入れ替える） */
+function sheetOpen(lv, title, body, foot, onClose){
+  const cur = SH[lv];
+  if(cur && cur.timer){ clearTimeout(cur.timer); cur.timer = null; }
+  const swap = cur && cur.ov && cur.ov.isConnected;
+  if(swap && cur.title !== title) saveDraft(lv);
+  const host = sheetHost(lv);
+  if(!swap){
+    host.innerHTML = `<div class="sh-ov lv${lv}"><div class="sh" role="dialog" aria-modal="true">
+      <div class="sh-grab"><span></span></div>
+      <div class="sh-head"><button type="button" class="sh-btn sh-full" aria-label="画面いっぱいに広げる" onclick="sheetFull(${lv})">${ic("expand")}</button>
+        <div class="sh-title"></div><button type="button" class="sh-btn sh-x" aria-label="閉じる" onclick="sheetClose(${lv}, true)">${ic("close")}</button></div>
+      <div class="sh-body"></div><div class="sh-foot"></div></div></div>`;
+    const ov = host.firstElementChild;
+    SH[lv] = { ov: ov, box: ov.firstElementChild, title: title, timer: null, closing: false, onClose: onClose || null };
+    ov.addEventListener("click", e => { if(e.target === ov) sheetClose(lv, true); });
+    sheetDrag(lv);
+    if(!lessMotion()){ ov.classList.add("in"); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.remove("in"))); }
+  }
+  const s = SH[lv];
+  s.title = title; s.onClose = onClose || s.onClose; s.closing = false;
+  s.box.querySelector(".sh-title").innerHTML = title || "";
+  s.box.querySelector(".sh-body").innerHTML = body;
+  const f = s.box.querySelector(".sh-foot");
+  f.innerHTML = foot || ""; f.style.display = foot ? "" : "none";
+  restoreDraft(lv);
+  return s.box;
+}
+/** 閉じる。byUser＝人が閉じたとき（書きかけを残す） */
+function sheetClose(lv, byUser){
+  const s = SH[lv];
+  if(!s || !s.ov || !s.ov.isConnected || s.closing) return;
+  if(byUser) saveDraft(lv); else delete DRAFTS[s.title];
+  s.closing = true;
+  const done = () => { s.timer = null; if(s.closing){ sheetHost(lv).innerHTML = ""; s.ov = null; const cb = s.onClose; s.onClose = null; if(cb) cb(); } };
+  if(lessMotion()) return done();
+  s.ov.classList.add("out");
+  s.timer = setTimeout(done, 260);
+}
+function sheetFull(lv){
+  const s = SH[lv]; if(!s) return;
+  const on = s.box.classList.toggle("full");
+  s.box.style.height = "";
+  s.box.querySelector(".sh-full").innerHTML = ic(on ? "shrink" : "expand");
+  s.box.querySelector(".sh-full").setAttribute("aria-label", on ? "元の大きさに戻す" : "画面いっぱいに広げる");
+}
+function saveDraft(lv){
+  const s = SH[lv]; if(!s || !s.title) return;
+  const d = {};
+  s.box.querySelectorAll(".sh-body input[id], .sh-body textarea[id], .sh-body select[id]").forEach(el => {
+    if(el.type === "password") return;
+    d[el.id] = (el.type === "checkbox" || el.type === "radio") ? el.checked : el.value;
+  });
+  if(Object.keys(d).length) DRAFTS[s.title] = d;
+}
+function restoreDraft(lv){
+  const s = SH[lv], d = s && DRAFTS[s.title]; if(!d) return;
+  Object.keys(d).forEach(id => {
+    const el = s.box.querySelector("#" + CSS.escape(id)); if(!el || el.disabled) return;
+    if(el.type === "checkbox" || el.type === "radio") el.checked = d[id]; else el.value = d[id];
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+/** つまみと見出しの帯のスライド（上へ＝画面いっぱい、下へ＝閉じる） */
+function sheetDrag(lv){
+  const s = SH[lv], box = s.box, ov = s.ov;
+  let y0 = 0, t0 = 0, h0 = 0, dy = 0, on = false;
+  const start = e => {
+    if(!isPhone() || e.target.closest(".sh-btn")) return;
+    on = true; dy = 0; y0 = e.touches[0].clientY; t0 = Date.now(); h0 = box.getBoundingClientRect().height;
+    box.style.transition = "none"; ov.style.transition = "none";
+  };
+  const move = e => {
+    if(!on) return;
+    dy = e.touches[0].clientY - y0;
+    if(dy > 0){ box.style.transform = `translateY(${dy}px)`; ov.style.backgroundColor = `rgba(0,0,0,${Math.max(0, .45 * (1 - dy / h0))})`; }
+    else if(!box.classList.contains("full")){ box.style.transform = ""; box.style.height = Math.min(window.innerHeight, h0 - dy) + "px"; }
+    e.preventDefault();
+  };
+  const end = () => {
+    if(!on) return; on = false;
+    const fast = Date.now() - t0 < 250 && Math.abs(dy) > 30;
+    box.style.transition = ""; ov.style.transition = "";
+    if(dy > 90 || (fast && dy > 0)){ box.style.transform = ""; ov.style.backgroundColor = ""; return sheetClose(lv, true); }
+    if(dy < -60 || (fast && dy < 0)){ box.style.height = ""; if(!box.classList.contains("full")) sheetFull(lv); }
+    else { box.style.height = ""; }
+    box.style.transform = ""; ov.style.backgroundColor = "";
+  };
+  [box.querySelector(".sh-grab"), box.querySelector(".sh-head")].forEach(el => {
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
+  });
+}
+const topSheet = () => sheetIsOpen(2) ? 2 : sheetIsOpen(1) ? 1 : 0;
+document.addEventListener("keydown", e => { if(e.key === "Escape" && topSheet()) sheetClose(topSheet(), true); });
+// 画面の左はし（28px以内）からの右スワイプで戻る（いちばん上のポップアップを閉じる）
+(function(){
+  let x0 = 0, y0 = 0, on = false, mark = null;
+  document.addEventListener("touchstart", e => {
+    const t = e.touches[0]; on = t.clientX <= 28 && !!topSheet(); x0 = t.clientX; y0 = t.clientY;
+    if(on){ mark = document.createElement("div"); mark.className = "swipeback"; mark.innerHTML = ic("back"); document.body.appendChild(mark); }
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if(!on) return; const t = e.touches[0], dx = t.clientX - x0;
+    if(Math.abs(t.clientY - y0) > 40 && dx < 30){ on = false; mark.remove(); return; }
+    mark.style.transform = `translateX(${Math.min(dx, 90) - 44}px)`; mark.style.top = (t.clientY - 22) + "px";
+    mark.classList.toggle("go", dx >= 80);
+  }, { passive: true });
+  document.addEventListener("touchend", () => {
+    if(!on) return; on = false;
+    const go = mark.classList.contains("go"); mark.remove();
+    if(go && topSheet()) sheetClose(topSheet(), true);
+  });
+})();
+/** 確認・編集などの小さなポップアップ（2段目）。最初の <h3> を見出しに、最後に並ぶボタンを下の帯に移す */
+function modal(html){
+  const tmp = document.createElement("div"); tmp.innerHTML = html.trim();
+  let title = "";
+  const first = tmp.firstElementChild;
+  if(first && first.tagName === "H3" && tmp.firstChild === first){ title = first.innerHTML; first.remove(); }
+  const btns = [];
+  const onlyBtns = el => el.nodeType === 1 && el.tagName !== "BUTTON" && el.children.length > 0 &&
+    [].every.call(el.childNodes, c => (c.nodeType === 3 && !c.textContent.trim()) || (c.nodeType === 1 && c.tagName === "BUTTON"));
+  for(;;){
+    const n = tmp.lastChild;
+    if(!n) break;
+    if(n.nodeType === 3 && !n.textContent.trim()){ n.remove(); continue; }
+    if(n.nodeType === 1 && n.tagName === "BUTTON"){ n.remove(); btns.unshift(n.outerHTML); continue; }
+    if(onlyBtns(n)){ n.remove(); [].slice.call(n.children).reverse().forEach(b => btns.unshift(b.outerHTML)); }
+    break;
+  }
+  sheetOpen(2, title, tmp.innerHTML, btns.join(" "));
+}
+function closeModal(){ sheetClose(2, false); }

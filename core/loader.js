@@ -12,7 +12,7 @@
  * 本体を直したら、下の CORE_VERSION を上げる（ブラウザに古いファイルが残らないようにするため）。
  */
 (function(){
-  const CORE_VERSION = "2";
+  const CORE_VERSION = "3";
   const me = document.currentScript;
   const BASE = me.src.replace(/[^/]*$/, "");          // core/ のURL
   const PAGE = me.dataset.page === "admin" ? "admin" : "answer";
@@ -47,10 +47,12 @@
   const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   const logo = PAGE === "admin" ? `<svg viewBox="11 5 42 52" aria-hidden="true"><rect x="15" y="12" width="34" height="42" rx="5" fill="#fff"/><rect x="24" y="8" width="16" height="9" rx="3" fill="#fff" stroke="${hc}" stroke-width="3"/><rect x="21" y="36" width="6" height="11" rx="1.5" fill="${colors.accent}"/><rect x="29" y="29" width="6" height="18" rx="1.5" fill="${colors.accent}"/><rect x="37" y="23" width="6" height="24" rx="1.5" fill="${colors.accent}"/></svg>` : `<svg viewBox="11 5 42 52" aria-hidden="true"><rect x="15" y="12" width="34" height="42" rx="5" fill="#fff"/><rect x="24" y="8" width="16" height="9" rx="3" fill="#fff" stroke="${hc}" stroke-width="3"/><path d="M22 34 l7 7 l13 -14" fill="none" stroke="${colors.accent}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   function start(){
-    const top = PAGE === "admin" ? SP.adminPath : SP.answerPath;
+    // 上の帯（ロゴ・アプリ名・タイトル）を押したら、いまのページを読み込み直してトップに戻る。
+    // 行き先のURLを組み立てると、開き方（ホーム画面のアプリ・末尾の .html の有無など）によって404になることがあるため、読み込み直すだけにする
+    const here = location.pathname + location.search;
     document.body.insertAdjacentHTML("afterbegin",
-      `<header onclick="if(!event.target.closest('a'))location.href=this.querySelector('a.logo').href" title="押すと最新の情報に更新してトップに戻ります">
-        <a class="logo" href="${esc(top)}" title="読み込み直してトップに戻る">${logo}${esc(SP.appName)}</a>
+      `<header onclick="if(event.target.closest('a:not(.logo)'))return;event.preventDefault();location.reload()" title="押すと最新の情報に更新してトップに戻ります">
+        <a class="logo" href="${esc(here)}" title="読み込み直してトップに戻る">${logo}${esc(SP.appName)}</a>
         <div class="center">${esc(PAGE === "admin" ? SP.adminTitle : SP.answerTitle)}</div>
       </header>
       <main id="app"><div class="loading">読み込み中…</div></main>
