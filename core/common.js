@@ -140,6 +140,7 @@ function sheetClose(lv, byUser){
   const s = SH[lv];
   if(!s || !s.ov || !s.ov.isConnected || s.closing) return;
   if(byUser) saveDraft(lv); else delete DRAFTS[s.title];
+  const menu = document.getElementById("actMenu"); if(menu) menu.remove();
   s.closing = true;
   const done = () => { s.timer = null; if(s.closing){ sheetHost(lv).innerHTML = ""; s.ov = null; const cb = s.onClose; s.onClose = null; if(cb) cb(); } };
   if(lessMotion()) return done();
@@ -193,7 +194,10 @@ function sheetDrag(lv){
   const move = e => {
     if(!on) return;
     dy = e.touches[0].clientY - y0;
-    if(dy > 0){ box.style.transform = `translateY(${dy}px)`; ov.style.backgroundColor = `rgba(0,0,0,${Math.max(0, .45 * (1 - dy / h0))})`; }
+    if(dy > 0){
+      // 下へ動かし始めたら、開いているメニュー（≡）は閉じる
+      const menu = document.getElementById("actMenu"); if(menu) menu.remove();
+      box.style.transform = `translateY(${dy}px)`; ov.style.backgroundColor = `rgba(0,0,0,${Math.max(0, .45 * (1 - dy / h0))})`; }
     else if(!box.classList.contains("full")){ box.style.transform = ""; box.style.height = Math.min(window.innerHeight, h0 - dy) + "px"; }
     e.preventDefault();
   };
