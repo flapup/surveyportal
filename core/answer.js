@@ -39,7 +39,7 @@ function showPick(ms){
   if(rest.length) sel += `<optgroup label="その他">` + rest.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("") + "</optgroup>";
   sel += "</select>";
   app.innerHTML = `<div class="hello">ようこそ<small>はじめに、お名前を選んでください。次回からは自動で表示されます。</small></div>
-    <div class="panel">${sel}<button class="btn" onclick="pickMe()">決定</button></div>`;
+    <div class="panel">${sel}<button class="btn" id="pickBtn" onclick="pickMe()">決定</button></div>`;
   window._members = ms;
 }
 function pickMe(){
@@ -47,10 +47,15 @@ function pickMe(){
   if(!id){ toast("お名前を選んでください"); return; }
   const m = window._members.find(x => x.id === id);
   store.set(ME_KEY, { id: m.id, name: m.name });
+  btnBusy(document.getElementById("pickBtn"), "読み込み中…");
   DATA = [];
   load();
 }
 function changeMe(){ store.del(ME_KEY); DATA = []; renderPick(); }
+
+/** 開閉できるパネルの状態（最初は開いておく。閉じた状態は端末に覚える） */
+const foldOpen = k => store.get("surveyFold_" + k) !== false;
+const foldSet = (k, v) => store.set("surveyFold_" + k, v);
 
 /** 一覧を読み込む */
 async function load(){
@@ -105,15 +110,15 @@ function render(){
 
   let h = `<div class="hello">こんにちは ${esc(first)}さん
     <small>あなたではない場合は <a href="#" onclick="changeMe();return false;">名前を選び直す</a>${updating ? '　<span class="muted">最新の情報を確認中…</span>' : ""}</small></div>
-    <div class="panel"><h2>${ic("pencil")}まだ答えていないアンケート（${todo.length}件）</h2>`;
+    <div class="panel fold"><details ${foldOpen("todo") ? "open" : ""} ontoggle="foldSet('todo',this.open)"><summary><span class="sl">${ic("pencil")}まだ答えていないアンケート（${todo.length}件）</span></summary><div class="in">`;
   h += todo.length ? `<p class="sec-note">締め切りが近い順に並んでいます</p><div class="list">` + todo.map(s => `<div class="li r1">
       <div class="t">${esc(s.title)}${sub(s)}</div>
       <div class="dl">締め切り ${fmtDl(s.deadline)}${leftHtml(s.deadline)}</div>
       <div class="acts"><button class="mini" onclick="answer('${s.id}')">回答する</button></div></div>`).join("") + `</div>`
     : `<div class="empty">すべて回答済みです。ありがとうございます！</div>`;
-  h += `</div>`;
-  if(doneOpen.length) h += `<div class="panel done"><h2>${ic("check")}回答済み・締め切り前（${doneOpen.length}件）</h2>
-      <p class="sec-note">新しく回答した順に並んでいます。締め切りまでは回答を修正・答え直しできます</p><div class="list">${doneOpen.map(s => row(s, true)).join("")}</div></div>`;
+  h += `</div></details></div>`;
+  if(doneOpen.length) h += `<div class="panel fold done"><details ${foldOpen("done") ? "open" : ""} ontoggle="foldSet('done',this.open)"><summary><span class="sl">${ic("check")}回答済み・締め切り前（${doneOpen.length}件）</span></summary><div class="in">
+      <p class="sec-note">新しく回答した順に並んでいます。締め切りまでは回答を修正・答え直しできます</p><div class="list">${doneOpen.map(s => row(s, true)).join("")}</div></div></details></div>`;
   if(past.length) h += `<div class="panel past"><details ${showPast ? "open" : ""} ontoggle="showPast=this.open"><summary><span>${ic("lock")}締め切り済み（${past.length}件${pastMiss ? `・<span class="past-miss">うち未回答 ${pastMiss}件</span>` : ""}）</span></summary>
       <div class="in">${toolHtml()}<div id="pastList">${pastListHtml()}</div></div></details></div>`;
   h += `<p class="muted" style="text-align:center">回答を送ったあと、この画面に戻ると「回答済み」に変わります（反映まで1分ほどかかることがあります）</p>`;

@@ -197,7 +197,7 @@ header .center{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:e
   header .center{font-size:13px}
 }
 /* 新しいアンケートを作る：1行に収まる大きさ */
-.panel.fold:not(.unans) summary{font-size:17px;white-space:nowrap}
+.panel.fold:not(.unans) summary{font-size:17px}
 @media(max-width:600px){.panel.fold:not(.unans) summary{font-size:15px;padding:14px 16px}}
 /* 上の帯の中身を、下の画面の幅（最大1000px）にそろえて、左右に余白をとる */
 header{padding-left:max(28px, calc((100vw - 1000px) / 2 + 16px), env(safe-area-inset-left));padding-right:max(28px, calc((100vw - 1000px) / 2 + 16px), env(safe-area-inset-right))}
@@ -250,3 +250,14 @@ header{padding-left:max(28px, calc((100vw - 1000px) / 2 + 16px), env(safe-area-i
 
 /* 見出しは文字を黒、アイコンだけ赤にする */
 .panel h2 .ic,.panel.fold summary .ic,.panel.past summary .ic,.sumt .ic,.sh-title .ic{color:var(--red)}
+
+/* 入力欄を選んだときの枠は、Notionのオレンジ */
+:root{--focus:#d9730d}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 3px rgba(217,115,13,.18)}
+/* 押したあと読み込み中のボタン（黒） */
+.btn.busy,.btn.busy:disabled{background:var(--title);color:#fff;opacity:1;cursor:wait;display:inline-flex;align-items:center;gap:8px}
+.btn.busy .spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;flex:none}
+
+/* 開閉できるパネルの見出しは、長くても折り返して「開く／閉じる」がはみ出さないようにする */
+.panel.fold summary .sl,.panel.past summary > span{flex:1 1 auto;min-width:0}
+.panel.fold summary .sl .ic{margin-right:.35em}

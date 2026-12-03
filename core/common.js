@@ -32,6 +32,12 @@ const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 const daysLeft = s => Math.round((Date.parse(String(s).slice(0,10)+"T00:00:00") - Date.parse(todayStr()+"T00:00:00")) / 86400000);
 function leftHtml(s){ const n = daysLeft(s); if(n < 0) return ""; return `<span class="left ${n<=3?"soon":""}">（${n===0?"今日まで":"あと"+n+"日"}）</span>`; }
 function toast(t){ const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2500); }
+/** ボタンを押したあと、読み込み中と分かるように黒くして押せなくする */
+function btnBusy(btn, label){
+  if(!btn) return;
+  btn.disabled = true; btn.classList.add("busy");
+  btn.innerHTML = `<span class="spin"></span>${esc(label || "読み込み中…")}`;
+}
 const errMsg = e => (e && e.message ? e.message : String(e)).replace(/^Error:\s*/, "");
 
 // ===== 線のアイコン（絵文字の代わり。色は文字の色に合わせる） =====

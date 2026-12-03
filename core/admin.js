@@ -27,6 +27,8 @@ let tab = store.get(TAB_KEY) || "all";
 let view = null;
 let showClosed = false;
 const CREATE_KEY = "surveyCreateOpen";
+const OPENLIST_KEY = "surveyOpenListOpen";
+let showOpenList = store.get(OPENLIST_KEY) !== false; // 「受付中・公開待ち」を開いているか（最初は開いておく）
 const DASH_KEY = "surveyDashOpen";
 let showDash = store.get(DASH_KEY) !== false; // 「メンバー回答状況」を開いているか（最初は開いておく）
 let showCreate = store.get(CREATE_KEY) === true; // 「新しいアンケートを作る」を開いているか（最初は閉じておく）
@@ -53,12 +55,13 @@ const shown = () => DATA.filter(s => inTab(s) && inKi(s));
 function renderLogin(msg){
   document.getElementById("app").innerHTML = `<div class="hello">${esc(SP.adminTitle)}<small>合言葉を入れてください。</small></div>
     <div class="panel"><input id="pw" type="password" placeholder="合言葉" onkeydown="if(event.key==='Enter')login()">
-    ${msg ? `<p style="color:var(--red)">${esc(msg)}</p>` : ""}<button class="btn" onclick="login()">入る</button></div>`;
+    ${msg ? `<p style="color:var(--red)">${esc(msg)}</p>` : ""}<button class="btn" id="loginBtn" onclick="login()">入る</button></div>`;
   document.getElementById("pw").focus();
 }
 async function login(){
   const pw = document.getElementById("pw").value;
   if(!pw){ toast("合言葉を入れてください"); return; }
+  btnBusy(document.getElementById("loginBtn"), "確かめています…");
   const r = await call("apiLogin", pw).catch(() => ({ ok: false }));
   if(!r.ok) return renderLogin("合言葉が違います");
   sessionStorage.setItem(PASS_KEY, pw);
@@ -426,7 +429,7 @@ function renderList(){
   const kiName = kiView === "all" ? "すべての期" : kiView + "期";
   document.getElementById("app").innerHTML = `<div class="hello">${esc(SP.adminTitle)}<small>対象者は公開した時点で「在籍中」のメンバーに固定されます。${updating ? '　<span class="muted">最新の情報を確認中…</span>' : ""}</small></div>
     ${kiBarHtml()}
-    <div class="panel fold"><details ${showCreate ? "open" : ""} ontoggle="showCreate=this.open;store.set(CREATE_KEY,this.open)"><summary>${ic("plus")}新しいアンケートを作る</summary><div class="in">
+    <div class="panel fold"><details ${showCreate ? "open" : ""} ontoggle="showCreate=this.open;store.set(CREATE_KEY,this.open)"><summary><span class="sl">${ic("plus")}新しいアンケートを作る</span></summary><div class="in">
       <div class="form-grid">
         <div><label>タイトル <span class="req">必須</span></label><input id="ttl" placeholder="例：11月 定例会の満足度アンケート" oninput="checkReady()"></div>
         <div><label>締め切り <span class="req">必須</span></label><input id="dl" type="date" min="${todayStr()}" onchange="checkReady()" oninput="checkReady()"></div>
@@ -451,15 +454,15 @@ function renderList(){
       <p id="needMsg" class="need">必要事項をすべて入力してください</p>
       <button class="btn" id="createBtn" onclick="createSurvey()" disabled>作成する</button>
       <p class="muted">作成すると、名前のプルダウン入りのGoogleフォームができます。完了の画面に出るリンクから、聞きたい質問を足してください。公開日時を入れた場合は、その時刻まで「公開待ち」になります（最大15分遅れます）。期は今期が最初から入っています。次の期のアンケートを先に作るときは切り替えてください。</p></div></details></div>
-    <div class="panel fold dashfold"><details ${showDash ? "open" : ""} ontoggle="showDash=this.open;store.set(DASH_KEY,this.open)"><summary>${ic("chart")}メンバー回答状況${tab === "all" ? "" : `（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}）`}</summary><div class="in">
+    <div class="panel fold dashfold"><details ${showDash ? "open" : ""} ontoggle="showDash=this.open;store.set(DASH_KEY,this.open)"><summary><span class="sl">${ic("chart")}メンバー回答状況${tab === "all" ? "" : `（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}）`}</span></summary><div class="in">
       <div class="dash" style="margin-bottom:0">
         <div class="tile"><div class="lb">${ic("inbox")}受付中のアンケート</div><div class="num">${curOpen.length}<small>件</small></div><div class="sub">今期（${CUR_KI}期）の締め切り済み ${curClosedN}件</div></div>
         <div class="tile"><div class="lb">${ic("clock")}まだ全員が回答していないアンケート</div><div class="num">${notAll}<small>件</small></div><div class="sub">受付中 ${curOpen.length}件のうち</div></div>
       </div>
     </div></details></div>
-    <div class="panel"><h2>${ic("inbox")}受付中・公開待ちのアンケート（${kiName}・${list.filter(s => !isClosed(s)).length}件）</h2>
+    <div class="panel fold"><details ${showOpenList ? "open" : ""} ontoggle="showOpenList=this.open;store.set(OPENLIST_KEY,this.open)"><summary><span class="sl">${ic("inbox")}受付中・公開待ちのアンケート（${kiName}・${list.filter(s => !isClosed(s)).length}件）</span></summary><div class="in">
 ${toolHtml("open")}
-      <div id="list_open">${listHtml("open")}</div></div>
+      <div id="list_open">${listHtml("open")}</div></div></details></div>
     <div class="panel past"><details ${showClosed ? "open" : ""} ontoggle="showClosed=this.open"><summary>${ic("lock")}締め切り済みのアンケート（${kiName}・${closedN}件）</summary>
       <div class="in">${toolHtml("closed")}<div id="list_closed">${listHtml("closed")}</div></div></details></div>
 `;
