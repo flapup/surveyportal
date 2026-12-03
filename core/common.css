@@ -1,14 +1,14 @@
-:root{--red:#cf2030;--dark:#a5121f;--bg:#dbddde;--panel:#f4f4f4;--line:#e2e2e2;--text:#333}
+:root{--title:#37352f;--red:#cf2030;--dark:#a5121f;--bg:#dbddde;--panel:#f4f4f4;--line:#e2e2e2;--text:#333}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text)}
 header{background:var(--header, var(--red));color:#fff;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 2px 6px rgba(0,0,0,.2)}
 header .logo{font-size:20px;font-weight:bold}
 header .center{font-size:18px;font-weight:bold}
 main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
-.hello{color:var(--red);font-size:26px;font-weight:bold;margin:4px 0 16px}
+.hello{color:var(--title);font-size:26px;font-weight:bold;margin:4px 0 16px}
 .hello small{display:block;color:#666;font-size:13px;font-weight:normal;margin-top:4px}
 .panel{background:var(--panel);border-radius:6px;padding:20px;margin-bottom:18px}
-.panel h2{color:var(--red);font-size:20px;font-weight:normal;margin:0 0 16px}
+.panel h2{color:var(--title);font-size:20px;font-weight:normal;margin:0 0 16px}
 .panel.done h2{color:#333}
 .panel.past{background:#e9eaeb;padding:0;overflow:hidden}
 .panel.past summary{padding:16px 20px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;color:#555;font-size:17px}
@@ -19,7 +19,7 @@ main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
 .panel.past .in{padding:0 20px 16px}
 /* たたんだり開いたりできるパネル（新しいアンケートを作る） */
 .panel.fold{padding:0;overflow:hidden}
-.panel.fold summary{padding:18px 20px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;color:var(--red);font-size:20px}
+.panel.fold summary{padding:18px 20px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;color:var(--title);font-size:20px}
 .panel.fold summary::-webkit-details-marker{display:none}
 .panel.fold summary::after{content:"開く";margin-left:auto;flex:none;font-size:13px;font-weight:bold;color:var(--red);white-space:nowrap;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf2030' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/14px;border:1px solid #e0b9bd;border-radius:999px;padding:5px 30px 5px 14px;line-height:1.4}
 .panel.fold details[open] summary::after{content:"閉じる";background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf2030' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E")}
@@ -122,7 +122,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=datetime-local]::-webki
 /* 集計 */
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:4px 0 14px}
 .sumq{background:#fff;border-radius:6px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
-.sumt{font-weight:bold;color:var(--red);font-size:14px;margin-bottom:8px}
+.sumt{font-weight:bold;color:var(--title);font-size:14px;margin-bottom:8px}
 .sr{display:grid;grid-template-columns:7.5em 1fr auto;gap:8px;align-items:center;padding:6px 4px;font-size:13px}
 .sr>span:first-child{overflow:hidden;text-overflow:ellipsis}
 .sb{height:12px;background:#eee;border-radius:6px;overflow:hidden}
@@ -175,7 +175,7 @@ header .logo svg{width:30px;height:30px;flex:none}
 .search{position:relative;flex:1;min-width:0}
 .search .ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#999;pointer-events:none}
 .search input{width:100%;padding-left:36px;margin:0}
-.tile .lb .ic{color:var(--red);margin-right:.35em}
+.tile .lb .ic{color:#888;margin-right:.35em}
 label > .ic{margin-right:.3em;color:#888}
 
 /* アプリとして開いたとき：iPhoneの上の切り欠き・下のバーに重ならないようにする */
