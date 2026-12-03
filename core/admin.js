@@ -27,6 +27,8 @@ let tab = store.get(TAB_KEY) || "all";
 let view = null;
 let showClosed = false;
 const CREATE_KEY = "surveyCreateOpen";
+const DASH_KEY = "surveyDashOpen";
+let showDash = store.get(DASH_KEY) !== false; // 「メンバー回答状況」を開いているか（最初は開いておく）
 let showCreate = store.get(CREATE_KEY) === true; // 「新しいアンケートを作る」を開いているか（最初は閉じておく）
 // 一覧ごとの検索・絞り込み・並び替え（受付中・公開待ち＝open、締め切り済み＝closed）
 const L0 = () => ({ open: { kw: "", rt: "", dl: "", sort: "deadline", dir: "asc" }, closed: { kw: "", rt: "", dl: "", sort: "created", dir: "desc" } });
@@ -60,6 +62,7 @@ async function login(){
   const r = await call("apiLogin", pw).catch(() => ({ ok: false }));
   if(!r.ok) return renderLogin("合言葉が違います");
   sessionStorage.setItem(PASS_KEY, pw);
+  if(document.activeElement) document.activeElement.blur(); // スマホで入力欄に寄った拡大を戻す
   load();
 }
 async function api(fn){
@@ -448,12 +451,12 @@ function renderList(){
       <p id="needMsg" class="need">必要事項をすべて入力してください</p>
       <button class="btn" id="createBtn" onclick="createSurvey()" disabled>作成する</button>
       <p class="muted">作成すると、名前のプルダウン入りのGoogleフォームができます。完了の画面に出るリンクから、聞きたい質問を足してください。公開日時を入れた場合は、その時刻まで「公開待ち」になります（最大15分遅れます）。期は今期が最初から入っています。次の期のアンケートを先に作るときは切り替えてください。</p></div></details></div>
-    <div class="panel"><h2>メンバー回答状況${tab === "all" ? "" : `（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}）`}</h2>
+    <div class="panel fold dashfold"><details ${showDash ? "open" : ""} ontoggle="showDash=this.open;store.set(DASH_KEY,this.open)"><summary>${ic("chart")}メンバー回答状況${tab === "all" ? "" : `（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}）`}</summary><div class="in">
       <div class="dash" style="margin-bottom:0">
         <div class="tile"><div class="lb">${ic("inbox")}受付中のアンケート</div><div class="num">${curOpen.length}<small>件</small></div><div class="sub">今期（${CUR_KI}期）の締め切り済み ${curClosedN}件</div></div>
         <div class="tile"><div class="lb">${ic("clock")}まだ全員が回答していないアンケート</div><div class="num">${notAll}<small>件</small></div><div class="sub">受付中 ${curOpen.length}件のうち</div></div>
       </div>
-    </div>
+    </div></details></div>
     <div class="panel"><h2>${ic("inbox")}受付中・公開待ちのアンケート（${kiName}・${list.filter(s => !isClosed(s)).length}件）</h2>
 ${toolHtml("open")}
       <div id="list_open">${listHtml("open")}</div></div>
