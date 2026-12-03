@@ -14,7 +14,7 @@ main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
 .panel.past summary{padding:16px 20px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;color:#555;font-size:17px}
 .panel.past summary::-webkit-details-marker{display:none}
 /* 開閉の切り替え：押せると分かるボタンの形（矢印つき） */
-.panel.past summary::after{content:"表示する";margin-left:auto;flex:none;font-size:13px;font-weight:bold;color:var(--red);white-space:nowrap;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d44c47' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/14px;border:1px solid #e0b9bd;border-radius:999px;padding:5px 30px 5px 14px;line-height:1.4}
+.panel.past summary::after{content:"開く";margin-left:auto;flex:none;font-size:13px;font-weight:bold;color:var(--red);white-space:nowrap;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d44c47' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/14px;border:1px solid #e0b9bd;border-radius:999px;padding:5px 30px 5px 14px;line-height:1.4}
 .panel.past details[open] summary::after{content:"閉じる";background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d44c47' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E")}
 .panel.past .in{padding:0 20px 16px}
 /* たたんだり開いたりできるパネル（新しいアンケートを作る） */
@@ -261,3 +261,8 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--focus);b
 /* 開閉できるパネルの見出しは、長くても折り返して「開く／閉じる」がはみ出さないようにする */
 .panel.fold summary .sl,.panel.past summary > span{flex:1 1 auto;min-width:0}
 .panel.fold summary .sl .ic{margin-right:.35em}
+
+/* 開く／閉じるのボタンは控えめに（灰色の文字と細い枠。押せることは矢印で分かる） */
+.panel.past summary::after,.panel.fold summary::after{color:#787774;font-weight:normal;border-color:#e3e2e0;padding:4px 26px 4px 12px;font-size:12px;background-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23787774' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-position:right 9px center;background-size:12px}
+.panel.past details[open] summary::after,.panel.fold details[open] summary::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23787774' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m18 15-6-6-6 6'/%3E%3C/svg%3E")}
+.panel.past summary:hover::after,.panel.fold summary:hover::after{background-color:#f1f1ef}
