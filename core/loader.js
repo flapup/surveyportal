@@ -12,14 +12,14 @@
  * 本体を直したら、下の CORE_VERSION を上げる（ブラウザに古いファイルが残らないようにするため）。
  */
 (function(){
-  const CORE_VERSION = "6";
+  const CORE_VERSION = "7";
   const me = document.currentScript;
   const BASE = me.src.replace(/[^/]*$/, "");          // core/ のURL
   const PAGE = me.dataset.page === "admin" ? "admin" : "answer";
 
   // ----- 会社ごとの設定（config.js の SP_CONFIG）に、決まりの値を足す -----
   const c = window.SP_CONFIG || {};
-  const colors = Object.assign({ accent: "#cf2030", answerHeader: "#cf2030", adminHeader: "#373530" }, c.colors || {});
+  const colors = Object.assign({ accent: "#d44c47", answerHeader: "#d44c47", adminHeader: "#373530" }, c.colors || {});
   const SP = window.SP = {
     page: PAGE, coreBase: BASE,
     gasUrl: c.gasUrl || window.GAS_URL || "",
@@ -32,7 +32,9 @@
     colors: colors,
   };
   const hc = PAGE === "admin" ? colors.adminHeader : colors.answerHeader;
-  const v = "?v=" + CORE_VERSION;
+  // 本体を直したら、遅くとも10分ほどで全社の画面に届くよう、10分ごとに変わる番号も付ける
+  // （このファイル自体もGitHub Pagesに10分ほど覚えられるため、CORE_VERSION を上げ忘れても届くようにする）
+  const v = "?v=" + CORE_VERSION + "." + Math.floor(Date.now() / 600000);
 
   // ----- 見た目（CSS）はすぐに読み込む（読み込み中に崩れた画面が見えないように） -----
   document.write('<link rel="stylesheet" href="' + BASE + 'common.css' + v + '">' +

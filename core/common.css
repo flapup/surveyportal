@@ -1,4 +1,4 @@
-:root{--title:#37352f;--red:#cf2030;--dark:#a5121f;--bg:#dbddde;--panel:#f4f4f4;--line:#e2e2e2;--text:#333}
+:root{--title:#37352f;--red:#d44c47;--dark:#b83e3a;--bg:#dbddde;--panel:#f4f4f4;--line:#e2e2e2;--text:#333}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text)}
 header{background:var(--header, var(--red));color:#fff;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 2px 6px rgba(0,0,0,.2)}
@@ -14,15 +14,15 @@ main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
 .panel.past summary{padding:16px 20px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;color:#555;font-size:17px}
 .panel.past summary::-webkit-details-marker{display:none}
 /* 開閉の切り替え：押せると分かるボタンの形（矢印つき） */
-.panel.past summary::after{content:"表示する";margin-left:auto;flex:none;font-size:13px;font-weight:bold;color:var(--red);white-space:nowrap;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf2030' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/14px;border:1px solid #e0b9bd;border-radius:999px;padding:5px 30px 5px 14px;line-height:1.4}
-.panel.past details[open] summary::after{content:"閉じる";background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf2030' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E")}
+.panel.past summary::after{content:"表示する";margin-left:auto;flex:none;font-size:13px;font-weight:bold;color:var(--red);white-space:nowrap;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d44c47' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/14px;border:1px solid #e0b9bd;border-radius:999px;padding:5px 30px 5px 14px;line-height:1.4}
+.panel.past details[open] summary::after{content:"閉じる";background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d44c47' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E")}
 .panel.past .in{padding:0 20px 16px}
 /* たたんだり開いたりできるパネル（新しいアンケートを作る） */
 .panel.fold{padding:0;overflow:hidden}
 .panel.fold summary{padding:18px 20px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;color:var(--title);font-size:20px}
 .panel.fold summary::-webkit-details-marker{display:none}
-.panel.fold summary::after{content:"開く";margin-left:auto;flex:none;font-size:13px;font-weight:bold;color:var(--red);white-space:nowrap;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf2030' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/14px;border:1px solid #e0b9bd;border-radius:999px;padding:5px 30px 5px 14px;line-height:1.4}
-.panel.fold details[open] summary::after{content:"閉じる";background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cf2030' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E")}
+.panel.fold summary::after{content:"開く";margin-left:auto;flex:none;font-size:13px;font-weight:bold;color:var(--red);white-space:nowrap;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d44c47' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/14px;border:1px solid #e0b9bd;border-radius:999px;padding:5px 30px 5px 14px;line-height:1.4}
+.panel.fold details[open] summary::after{content:"閉じる";background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d44c47' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E")}
 .panel.fold .in{padding:0 20px 20px}
 .sec-note{font-size:12px;color:#777;margin:-8px 0 12px}
 .btn{background:var(--red);color:#fff;border:none;border-radius:10px;padding:11px 18px;font-size:14px;cursor:pointer;font-family:inherit}
