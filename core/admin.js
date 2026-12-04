@@ -1105,7 +1105,25 @@ function csvCopy(){
 // ----- 班わけの読み込み（CSV → 画面で確認・入れ替え → Notionの班DBへ） -----
 // 班の数はCSVに書かれたとおり。アプリは班を増やしたり減らしたりしない。書き込む前に必ず案を見せる。
 let HW = null; // 班わけ画面の状態 { info, kubun, newName, newStart, file, groups:[{han, ids[]}], issues:[{raw, han, cands[]}], dup:[] }
-const hwKey = s => String(s || "").normalize("NFKC").replace(/[\s　]/g, "").replace(/(さん|様)$/, "");
+// 名字の異体字（髙と高、﨑と崎、邊と辺 など）は同じ字とみなす
+const HW_VAR = { "髙":"高","﨑":"崎","嵜":"崎","邊":"辺","邉":"辺","齋":"斎","齊":"斎","斉":"斎","澤":"沢","濱":"浜","櫻":"桜","廣":"広","國":"国","德":"徳","惠":"恵","瀨":"瀬","槇":"槙","冨":"富","嶋":"島","嶌":"島","塚":"塚","條":"条","峯":"峰","藪":"薮","籠":"篭","龍":"竜","眞":"真","與":"与","實":"実","桒":"桑","栁":"柳","德":"徳" };
+const hwKey = s => String(s || "").normalize("NFKC").replace(/[\s　]/g, "").replace(/(さん|様|君|くん|ちゃん)$/, "").replace(/./g, c => HW_VAR[c] || c).toLowerCase();
+/** ローマ字（GAKU など）をひらがなにする。ふりがなと比べるため */
+function hwRomaji(s){
+  const T = { kya:"きゃ",kyu:"きゅ",kyo:"きょ",sha:"しゃ",shu:"しゅ",sho:"しょ",chi:"ち",cha:"ちゃ",chu:"ちゅ",cho:"ちょ",tsu:"つ",shi:"し",nya:"にゃ",nyu:"にゅ",nyo:"にょ",hya:"ひゃ",hyu:"ひゅ",hyo:"ひょ",mya:"みゃ",myu:"みゅ",myo:"みょ",rya:"りゃ",ryu:"りゅ",ryo:"りょ",gya:"ぎゃ",gyu:"ぎゅ",gyo:"ぎょ",bya:"びゃ",byu:"びゅ",byo:"びょ",pya:"ぴゃ",pyu:"ぴゅ",pyo:"ぴょ",ja:"じゃ",ju:"じゅ",jo:"じょ",ji:"じ",fu:"ふ",
+    ka:"か",ki:"き",ku:"く",ke:"け",ko:"こ",sa:"さ",su:"す",se:"せ",so:"そ",ta:"た",te:"て",to:"と",na:"な",ni:"に",nu:"ぬ",ne:"ね",no:"の",ha:"は",hi:"ひ",he:"へ",ho:"ほ",ma:"ま",mi:"み",mu:"む",me:"め",mo:"も",ya:"や",yu:"ゆ",yo:"よ",ra:"ら",ri:"り",ru:"る",re:"れ",ro:"ろ",wa:"わ",wo:"を",
+    ga:"が",gi:"ぎ",gu:"ぐ",ge:"げ",go:"ご",za:"ざ",zu:"ず",ze:"ぜ",zo:"ぞ",da:"だ",de:"で",do:"ど",ba:"ば",bi:"び",bu:"ぶ",be:"べ",bo:"ぼ",pa:"ぱ",pi:"ぴ",pu:"ぷ",pe:"ぺ",po:"ぽ",a:"あ",i:"い",u:"う",e:"え",o:"お" };
+  let r = "", w = s.toLowerCase();
+  while(w){
+    if(w[0] === w[1] && !/[aiueon]/.test(w[0])){ r += "っ"; w = w.slice(1); continue; }
+    const k = [3, 2, 1].map(n => w.slice(0, n)).find(x => T[x]);
+    if(k){ r += T[k]; w = w.slice(k.length); continue; }
+    if(w[0] === "n"){ r += "ん"; w = w.slice(1); continue; }
+    return "";
+  }
+  return r;
+}
+const hwHira = s => String(s || "").normalize("NFKC").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\s　]/g, "");
 const hwMember = id => (HW.info.members.find(m => m.id === id) || { name: "（不明）" });
 async function hanImport(){
   sheetOpen(1, `${ic("users")}班わけ`, `<div class="loading sh-loading">Notionから区分・班・メンバーを読んでいます…</div>`);
@@ -1205,20 +1223,46 @@ function hwMatch(raw){
   HW.info.members.forEach(m => { (byName[hwKey(m.name)] = byName[hwKey(m.name)] || []).push(m.id); if(m.kana) (byKana[hwKey(m.kana)] = byKana[hwKey(m.kana)] || []).push(m.id); });
   // 名字だけ（「楠本」）や名字＋名の1文字（「吉田ま」）も、在籍中の1人に決まれば同じ人とみなす
   const byHead = k => HW.info.members.filter(m => hwKey(m.name).startsWith(k) || (m.kana && hwKey(m.kana).startsWith(k))).map(m => m.id);
+  // ローマ字やカタカナの呼び名（GAKU・ガク）は、ふりがなの「名」や名前の「名」の読みと比べる
+  const byYomi = n => {
+    const y = /^[a-z]+$/i.test(n) ? hwRomaji(n) : /^[ぁ-んァ-ヶー]+$/.test(n) ? hwHira(n) : "";
+    if(!y) return [];
+    return HW.info.members.filter(m => {
+      const parts = String(m.kana || "").normalize("NFKC").split(/[\s　]+/).map(hwHira).filter(Boolean);
+      const nm = String(m.name || "").normalize("NFKC").split(/[\s　]+/).map(hwHira);
+      return parts.includes(y) || nm.includes(y) || hwHira(m.kana) === y;
+    }).map(m => m.id);
+  };
   const groups = [], issues = [], where = {};
   raw.forEach(g => {
     const ids = []; let leader = "";
     g.names.forEach(({ name: n, leader: isL }) => {
       const k = hwKey(n); let c = byName[k] || byKana[k] || [];
-      if(!c.length && k) c = byHead(k);
+      let how = "";
+      if(!c.length && k){ c = byHead(k); how = "名字"; }
+      if(!c.length && k){ c = byYomi(n); how = "読み"; }
       if(c.length === 1){
         if(where[c[0]]) { HW.dup.push({ name: n, a: where[c[0]], b: g.han }); return; }
         where[c[0]] = g.han; ids.push(c[0]); if(isL && !leader) leader = c[0];
+        if(how) HW.guessed.push({ name: n, id: c[0], han: g.han, how });
       }
       else issues.push({ raw: n, han: g.han, cands: c, leader: isL });
     });
     groups.push({ han: g.han, ids, leader });
   });
+  // 消去法：同じ名字が2人いても、片方がもう決まっていれば、残りの1人に決める（「中島真」が決まれば「中島」はもう1人の中島さん）
+  for(let changed = true; changed;){
+    changed = false;
+    for(let i = issues.length - 1; i >= 0; i--){
+      const x = issues[i], left = x.cands.filter(id => !where[id]);
+      if(x.cands.length > 1 && left.length === 1){
+        const g = groups.find(g => g.han === x.han);
+        where[left[0]] = x.han; g.ids.push(left[0]); if(x.leader && !g.leader) g.leader = left[0];
+        HW.guessed.push({ name: x.raw, id: left[0], han: x.han, how: "消去法" });
+        issues.splice(i, 1); changed = true;
+      } else if(left.length < x.cands.length) x.cands = left;
+    }
+  }
   groups.sort((a, b) => a.han.localeCompare(b.han, "ja", { numeric: true }));
   return { groups, issues };
 }
@@ -1227,7 +1271,7 @@ function hwRead(input){
   const rd = new FileReader();
   rd.onload = () => {
     try {
-      HW.dup = [];
+      HW.dup = []; HW.guessed = [];
       const m = hwMatch(hwGroupsFromRows(hwParseCsv(hwDecode(rd.result))));
       HW.groups = m.groups; HW.issues = m.issues; HW.file = f.name;
       hwRender();
@@ -1248,6 +1292,10 @@ function hwPreviewHtml(){
       ${HW.issues.map((x, i) => `<div class="hw-iss"><span><b>${esc(x.raw)}</b><small>${esc(x.han)}班${x.leader ? "・班長" : ""}${x.cands.length > 1 ? `・候補 ${x.cands.length}名` : ""}</small></span>
         <select onchange="hwFix(${i}, this.value)"><option value="">（班に入れない）</option>
         ${(x.cands.length ? x.cands.map(hwMember) : HW.info.members).filter(m => !placed.has(m.id)).map(m => `<option value="${m.id}">${esc(m.name)}${m.kana ? `（${esc(m.kana)}）` : ""}</option>`).join("")}</select></div>`).join("")}</div>` : "";
+  const gs = HW.guessed || [], elim = gs.filter(d => d.how === "消去法").length;
+  const guessed = gs.length ? `<details class="panel hw-info" ${elim ? "open" : ""}><summary><b>${ic("check")}名前から推測して決めた人（${gs.length}名${elim ? `・うち消去法 ${elim}名` : ""}）</b></summary>
+      <p class="muted">名字だけ・読み（ローマ字など）から、名簿の1人に決まった人です。消去法は、同じ名字のほかの人がもう決まっていたので残りの1人にしたものです。違うときは名前をタップして移してください。</p>
+      ${gs.map(d => `<div class="hw-iss"><span><b>${esc(d.name)}</b><small>${esc(d.han)}班・${d.how}</small></span><span>→ ${esc(hwMember(d.id).name)}</span></div>`).join("")}</details>` : "";
   const dup = HW.dup.length ? `<div class="panel hw-warn"><b>2つの班に書かれていた人</b><p class="muted">先に書かれていた班に入れています。違うときは名前をタップして移してください。</p>
       ${HW.dup.map(d => `<div class="hw-iss"><span><b>${esc(d.name)}</b><small>${esc(d.a)}班・${esc(d.b)}班 → ${esc(d.a)}班に入れました</small></span></div>`).join("")}</div>` : "";
   const nohan = hwNoHan();
@@ -1256,7 +1304,7 @@ function hwPreviewHtml(){
   return `<div class="hw-sum">${ic("check")}<b>${HW.groups.length}班・${total}名</b><span class="muted">1班 ${mn === mx ? mn : mn + "〜" + mx}名・班長 ${HW.groups.filter(g => g.leader).length}/${HW.groups.length}班　名前をタップすると、班長にしたり、ほかの班に移したりできます</span>
       <span class="hw-sum-acts">${HW.mode === "auto" ? `<button class="mini gray" onclick="hwAutoRun()">${ic("refresh")}分け直す</button>` : ""}<button class="mini gray" onclick="hwAddGroup()">${ic("plus")}班を足す</button></span></div>
     ${HW.mode === "auto" && HW.autoNote ? `<p class="muted hw-note">${HW.autoNote}</p>` : ""}
-    ${issues}${dup}
+    ${issues}${guessed}${dup}
     <div class="hw-grid">${HW.groups.map((g, gi) => `<div class="hw-g"><div class="hw-gh${g.ids.length && !g.leader ? " nolead" : ""}">${esc(g.han)}班${g.ids.length && !g.leader ? '<em>班長なし</em>' : ""}<small>${g.ids.length}名${g.ids.length ? "" : ` <a href="#" onclick="hwDelGroup(${gi});return false;">消す</a>`}</small></div>
       <div class="hw-gn">${ordered(g).map(id => chip(id, gi)).join("") || '<span class="muted">だれもいません</span>'}</div></div>`).join("")}</div>
     ${nohan.length ? `<div class="hw-g hw-none"><div class="hw-gh">班に入っていない在籍中の人<small>${nohan.length}名</small></div>
@@ -1399,13 +1447,13 @@ function hwAutoRun(){
   }
   const name = i => (a.prefix || "") + String(i + 1).padStart(2, "0");
   HW.groups = best.map((g, i) => ({ han: name(i), leader: "", ids: g.sort((x, y) => String(hwMember(x).kana || hwMember(x).name).localeCompare(String(hwMember(y).kana || hwMember(y).name), "ja")) }));
-  HW.issues = []; HW.dup = [];
+  HW.issues = []; HW.dup = []; HW.guessed = [];
   HW.autoNote = prev ? (bestScore ? `前の区分（${esc(prev.name)}）で同じ班だった組み合わせが ${bestScore}組 残っています（班の数が前と近いと、全員を離しきれないことがあります）。気になるときは「分け直す」か、名前をタップして移してください。班長は、名前をタップして決めてください。` : `前の区分（${esc(prev.name)}）で同じ班だった人は、全員別の班になりました。班長は、名前をタップして決めてください。`) : "班長は、名前をタップして決めてください。";
   hwKeep(); hwRender();
 }
 function hwFromCurrent(){
   HW.groups = (HW.info.hans[HW.kubun] || []).map(h => ({ han: h.han, ids: h.memberIds.filter(id => HW.info.members.some(m => m.id === id)), leader: h.leaderId || "" }));
-  HW.issues = []; HW.dup = []; HW.autoNote = ""; hwRender();
+  HW.issues = []; HW.dup = []; HW.guessed = []; HW.autoNote = ""; hwRender();
 }
 function hwAddGroup(){
   const used = new Set(HW.groups.map(g => g.han)), pre = (HW.auto && HW.auto.prefix) || hwPrefix();

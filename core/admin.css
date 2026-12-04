@@ -171,3 +171,9 @@
 .hw-lb{display:inline-block;font-size:11px;font-weight:bold;color:#fff;background:var(--focus);border-radius:3px;padding:0 5px;margin-right:6px;vertical-align:1px}
 .hw-gh em{font-style:normal;font-size:11px;font-weight:normal;color:#d9730d;background:#fbecdd;border-radius:3px;padding:1px 6px;margin-left:6px;margin-right:auto}
 .hw-lead-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fafafa;border:1px solid #eee;border-radius:8px;padding:10px 12px;font-size:14px;color:var(--title)}
+.hw-info{border-color:#d6e6f5;background:#f5f9fd;margin-bottom:12px;padding:12px 14px}
+.hw-info .hw-iss{border-top-color:#e2ecf6}
+.hw-info summary{cursor:pointer;list-style:none}
+.hw-info summary::-webkit-details-marker{display:none}
+.hw-info summary b::after{content:"　開く";font-weight:normal;font-size:12px;color:#888}
+.hw-info[open] summary b::after{content:"　閉じる"}
