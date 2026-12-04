@@ -384,11 +384,43 @@ function clearPub(){
   const el = document.getElementById("pub");
   if(el){ el.value = ""; checkReady(); }
 }
+// ----- 役職の担当（期ごと）：だれがどの役職かを期ごとに見る・次の期に写す -----
+// 【理由】役職は期ごとに替わる。次の期の担当を先に登録でき、あとから「29期の運営はだれだったか」も見返せるようにする。
+//  担当のつなぎ直しはNotionの「役職の担当」DBで行う（ひろみんが選んだ場所）。画面では確かめることと、前の期を写すことだけをする。
+let RA = null, RA_KI = 0;
+async function roleAssign(){
+  sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, `<div class="loading sh-loading">読み込んでいます…</div>`);
+  try { RA = await api("apiRoleAssign"); } catch(e){ sheetOpen(1, "役職の担当", `<div class="empty">読み込めませんでした：${esc(errMsg(e))}</div>`); return; }
+  RA_KI = RA_KI || RA.ki; roleAssignRender();
+}
+function roleAssignRender(){
+  const kis = [...new Set(RA.rows.map(r => r.ki).concat([RA.ki - 1, RA.ki, RA.ki + 1]))].filter(Boolean).sort((a, b) => a - b);
+  const rows = RA.rows.filter(r => r.ki === RA_KI);
+  const rs = ROLES.filter(r => r.active || rows.some(x => x.roleId === r.id));
+  const nm = id => { const m = RA.members[id]; return m ? (m.active ? esc(m.name) : `<span class="muted">${esc(m.name)}（退会）</span>`) : '<span class="muted">（不明）</span>'; };
+  const prev = RA.rows.filter(r => r.ki === RA_KI - 1).length;
+  const body = `<div class="ra-bar"><label>期</label><select onchange="RA_KI=Number(this.value);roleAssignRender()">${kis.map(k => `<option value="${k}" ${k === RA_KI ? "selected" : ""}>${k}期${k === RA.ki ? "（今期）" : k === RA.ki + 1 ? "（次の期）" : ""}</option>`).join("")}</select>
+      ${RA.dbUrl ? `<a class="btn gray sm" href="${esc(RA.dbUrl)}" target="_blank" rel="noopener">${ic("link")}Notionで担当をつなぐ</a>` : ""}</div>
+    <p class="muted">${RA_KI}期に、だれがどの役職かの一覧です。つなぎ直しはNotionの「役職の担当」DBで行い、終わったらこの画面を開き直してください。役職でしぼったアンケートは、そのアンケートの期の担当で対象者が決まります。</p>
+    <div class="ra-list">${rs.map(r => { const ids = rows.filter(x => x.roleId === r.id).flatMap(x => x.memberIds);
+      return `<div class="ra-row"><div class="ra-role">${esc(r.name)}<small>${ids.length}名</small></div><div class="ra-mem">${ids.length ? ids.map(id => `<span class="hw-chip">${nm(id)}</span>`).join("") : `<span class="muted">${RA_KI}期の担当がまだありません</span>`}</div></div>`; }).join("") || '<div class="empty">役職がまだありません</div>'}</div>
+    ${prev ? `<div class="ra-copy"><p class="muted">${RA_KI - 1}期の担当をそのまま${RA_KI}期に写せます。${RA_KI}期にすでにある役職はそのままにします。写したあと、替わった人だけNotionで直してください。</p>
+      <button class="btn gray" id="raCopy" onclick="roleAssignCopy(${RA_KI - 1}, ${RA_KI})">${ic("copy")}${RA_KI - 1}期の担当を${RA_KI}期に写す</button></div>` : ""}`;
+  sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, body, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
+}
+async function roleAssignCopy(from, to){
+  btnBusy(document.getElementById("raCopy"), "写しています…");
+  try {
+    const r = await api("apiCopyRoleAssign", from, to);
+    toast(r.copied ? `${from}期の担当を${to}期に${r.copied}件写しました` : `${to}期にはもう担当があるため、写すものはありませんでした`);
+    RA = await api("apiRoleAssign"); ROLES = await api("apiRoles"); store.set(ROLES_KEY, ROLES); roleAssignRender();
+  } catch(e){ toast("写せませんでした：" + errMsg(e)); roleAssignRender(); }
+}
 // ----- 対象の役職（答える人を役職でしぼる） -----
 // 【理由】役員だけ・委員会だけに聞きたいアンケートで、関係のない人が未回答に並ばないようにする。役職の一覧はアンケートを出す役職と同じ。
 //  だれがどの役職かは、Notionの役職DBの「メンバー」で手でつなぐ。公開したときに、その時点のつながりで対象者が決まる。
-function targetPickHtml(pfx, ids, enabled){
-  ids = ids || [];
+function targetPickHtml(pfx, ids, enabled, ki){
+  ids = ids || []; ki = Number(ki) || CUR_KI;
   const rs = activeRoles();
   const on = ids.length > 0;
   if(!rs.length) return `<p class="muted">役職がまだありません。「設定」→「役職の管理」で追加してください。</p>`;
@@ -396,10 +428,29 @@ function targetPickHtml(pfx, ids, enabled){
     <label class="chk"><input type="radio" name="${pfx}Mode" value="all" ${on ? "" : "checked"} ${enabled ? "" : "disabled"} onchange="tgtMode('${pfx}')"> メンバー全員</label>
     <label class="chk"><input type="radio" name="${pfx}Mode" value="role" ${on ? "checked" : ""} ${enabled ? "" : "disabled"} onchange="tgtMode('${pfx}')"> 役職でしぼる</label>
     <div class="tgt-roles" id="${pfx}Roles" ${on ? "" : "hidden"}>
-      ${rs.map(r => `<label class="tgt-role${r.members ? "" : " none"}"><input type="checkbox" value="${r.id}" ${ids.includes(r.id) ? "checked" : ""} ${enabled ? "" : "disabled"}><span>${esc(r.name)}</span><small>${r.members ? r.members + "名" : "メンバー未登録"}</small></label>`).join("")}
-      <p class="field-note">だれがどの役職かは、Notionの役職DBの「メンバー」でつなぎます。公開したときのつながりで対象者が決まります。人数はNotionから読み直したときのものです。</p>
+      ${rs.map(r => tgtRoleHtml(r, ids, enabled, ki)).join("")}
+      <p class="field-note" id="${pfx}Note">だれがどの役職かは、Notionの「役職の担当」DBで期ごとにつなぎます（「設定」→「役職の担当（期ごと）」で確かめられます）。このアンケートの期（<b>${ki}期</b>）の担当で、公開したときに対象者が決まります。</p>
     </div></div>`;
 }
+const roleCount = (r, ki) => Number(((r.membersByKi || {})[ki]) || 0);
+function tgtRoleHtml(r, ids, enabled, ki){
+  const n = roleCount(r, ki);
+  return `<label class="tgt-role${n ? "" : " none"}" data-role="${r.id}"><input type="checkbox" value="${r.id}" ${ids.includes(r.id) ? "checked" : ""} ${enabled ? "" : "disabled"}><span>${esc(r.name)}</span><small>${n ? n + "名" : ki + "期の担当なし"}</small></label>`;
+}
+/** 期を切り替えたら、役職の横の人数と説明を、その期のものに変える */
+function tgtSetKi(pfx, ki){
+  ki = Number(ki) || CUR_KI;
+  document.querySelectorAll(`#${pfx}Roles .tgt-role`).forEach(el => {
+    const r = ROLES.find(x => x.id === el.dataset.role); if(!r) return;
+    const n = roleCount(r, ki);
+    el.classList.toggle("none", !n); el.querySelector("small").textContent = n ? n + "名" : ki + "期の担当なし";
+  });
+  const note = document.querySelector(`#${pfx}Note b`); if(note) note.textContent = ki + "期";
+}
+document.addEventListener("change", e => {
+  if(e.target.id === "kiSel") tgtSetKi("ct", e.target.value);
+  if(e.target.id === "ek") tgtSetKi("et", e.target.value);
+});
 function tgtMode(pfx){
   const role = (document.querySelector(`input[name="${pfx}Mode"]:checked`) || {}).value === "role";
   const box = document.getElementById(pfx + "Roles"); if(box) box.hidden = !role;
@@ -651,6 +702,7 @@ function openSettingsMenu(ev){
       + (SP.guideUrl ? item("openGuide", "book", "使い方ガイドを開く", "") : "")
       + `<p class="muted" style="margin:6px 14px 8px;font-size:12px">ほかの設定は、合言葉を入れて入ったあとに使えます</p>`
     : item("roleManager", "list", "役職の管理", "追加・名前の変更・使う／使わない・並び順")
+    + item("roleAssign", "users", "役職の担当（期ごと）", "期ごとに、だれがどの役職かを見る・次の期に写す")
     + item("reloadMaster", "refresh", "メンバー・班・役職をNotionから読み直す", "Notionで入会・退会・班替えをしたあとに（ふだんは1日1回、自動）")
     + item("hanImport", "users", "班わけ", "区分ごとの班わけの一覧・作る・直す・CSV・削除")
     + item("passwordModal", "lock", "合言葉の管理", "作る人の画面に入るときの合言葉を変える")
@@ -1095,7 +1147,7 @@ function editSurvey(id){
     <label class="chk"><input type="checkbox" id="es" ${s.secret ? "checked" : ""}> 回答を非表示にする（管理者だけ確認可能）</label>
     <p class="muted">オンにすると、回答する人の画面で「回答を見る」「修正する」が出なくなり、自分の答えも他の人の答えも見られなくなります。直したい人は「答え直す」で最初から送り直します。いつでも切り替えられます。</p>
     <label>${ic("users")}対象者</label>
-    ${targetPickHtml("et", s.targetRoleIds || [], canUnit)}
+    ${targetPickHtml("et", s.targetRoleIds || [], canUnit, kiOf(s))}
     <p class="muted">${canUnit ? "役職でしぼると、その役職についているメンバーだけが対象になります。" : "対象者は、公開したときに決まっています。公開したあとは変えられません。"}</p>
     <label>${ic("users")}回答の任意</label>
     <label class="chk"><input type="checkbox" id="eo" ${s.optional ? "checked" : ""}> 回答は任意（全員が答えなくてよい）</label>
