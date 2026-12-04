@@ -315,7 +315,7 @@ function createFormHtml(withBtn){
       <div class="form-grid">
         <div><label>タイトル <span class="req">必須</span></label><input id="ttl" placeholder="例：11月 定例会の満足度アンケート" oninput="checkReady()"></div>
         <div><label>締め切り <span class="req">必須</span></label><input id="dl" type="date" min="${todayStr()}" onchange="checkReady()" oninput="checkReady()"></div>
-        <div><label>公開日時（空ならすぐ公開）<a href="#" class="pubclr" onclick="clearPub();return false;">空にする</a></label><input id="pub" type="datetime-local" onfocus="fillPubNow()" onclick="fillPubNow()" onchange="checkReady()" oninput="checkReady()"></div>
+        <div><label class="lb-row"><span>公開日時</span><a href="#" class="pubclr" onclick="clearPub();return false;">空にする</a></label><input id="pub" type="datetime-local" onfocus="fillPubNow()" onclick="fillPubNow()" onchange="checkReady()" oninput="checkReady()"><small class="field-note">空ならすぐ公開します</small></div>
       </div>
       <div class="form-grid">
         <div><label>役職（どの役職が出すアンケートか）${ROLES.length ? ' <span class="req">必須</span>' : ""}</label>${roleSelect("role", tab !== "all" && tab !== "none" ? tab : "", "onRoleChange(this)", true)}</div>
