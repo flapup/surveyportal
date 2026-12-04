@@ -1275,7 +1275,7 @@ function renderDetail(id){
       <div class="muted">${m.answered} / ${m.total}${unitW} 回答${m.guest ? `　＋ リスト外の回答 ${m.guest}件（回答率には入れていません）` : ""}</div>
       <div class="bar" style="max-width:400px;margin:12px auto 0"><span style="width:${m.rate}%"></span></div></div>`}
     ${s && s.optional ? "" : `<div class="panel fold unans"><details ${showUnans ? "open" : ""} ontoggle="showUnans=this.open"><summary><span>${ic("users")}未回答の${m.unit === "班ごと" ? "班" : "方"}<span class="cnt">（${m.unanswered.length}${unitW}）</span></span></summary><div class="in">
-      ${m.unanswered.length ? unansHtml(m) + `<button class="btn" onclick="remindModal(remindText(SUM.title, SUM.deadline, SUM.unanswered, SUM.unit))">${ic("bell")}リマインド文を作る</button>` : `<div class="empty">全員回答済みです！</div>`}</div></details></div>`}
+      ${m.unanswered.length ? unansHtml(m) + `<button class="btn" onclick="remindModal(remindText(SUM.title, SUM.deadline, SUM.unanswered, SUM.unit))">${ic("bell")}リマインド文を作る</button>` : (m.status === "公開待ち" || m.status === "生成中" ? `<div class="empty">未公開です</div>` : `<div class="empty">全員回答済みです！</div>`)}</div></details></div>`}
     <div class="panel"><h2>回答の集計（${m.answered}${unitW}）</h2>
       ${m.questions.length ? "" : `<div class="empty">お名前以外の質問がまだありません。フォームの編集画面から質問を足してください。</div>`}
       ${qHtml ? `<div class="sum">${qHtml}</div>` : ""}${tHtml}
