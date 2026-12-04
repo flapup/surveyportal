@@ -226,3 +226,23 @@
 .hw-chip.clash{border:1px dashed #d9730d;background:#fff8f0}
 .hw-g.tgt .hw-gh{justify-content:flex-start}
 .hw-g.tgt .hw-gh small{margin-left:auto}
+/* 班わけの一覧と詳細 */
+.hwl{display:flex;flex-direction:column;gap:8px}
+.hwl-card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:12px 14px;cursor:pointer;font-family:inherit;color:var(--title)}
+.hwl-card:hover{border-color:var(--red)}
+.hwl-card.now{border-left:4px solid var(--red)}
+.hwl-card>.ic{color:#aaa;flex:none}
+.hwl-main{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.hwl-main b{font-size:15px}
+.hwl-main small{flex-basis:100%;color:#888;font-size:12px}
+.hwl-num{text-align:right;font-size:14px;font-weight:bold;white-space:nowrap}
+.hwl-num small{display:block;font-weight:normal;color:#888;font-size:12px}
+.hwl-tag{font-size:11px;border-radius:3px;padding:1px 6px;background:#f1f1ef;color:#666;display:inline-flex;align-items:center;gap:3px}
+.hwl-tag.now{background:var(--red);color:#fff}
+.hwl-tag.pend{background:#fbecdd;color:#d9730d}
+.hwl-tag .ic{width:12px;height:12px}
+.hwd-meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:#666;font-size:13px;margin:0 0 12px}
+.hwd-grid .hw-chip{cursor:default}
+.hwd-grid .hw-chip:hover{border-color:#e6e6e6}
+.hwd-grid .hw-chip.lead:hover{border-color:#f0c9a3}
+.btn.gray.danger{color:var(--red)}

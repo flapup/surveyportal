@@ -617,7 +617,7 @@ function openSettingsMenu(ev){
       + `<p class="muted" style="margin:6px 14px 8px;font-size:12px">ほかの設定は、合言葉を入れて入ったあとに使えます</p>`
     : item("roleManager", "list", "役職の管理", "追加・名前の変更・使う／使わない・並び順")
     + item("reloadMaster", "refresh", "メンバー・班・役職をNotionから読み直す", "Notionで入会・退会・班替えをしたあとに（ふだんは1日1回、自動）")
-    + item("hanImport", "users", "班わけ", "アプリで自動に分ける・CSVを読み込む・いまの班を直す")
+    + item("hanImport", "users", "班わけ", "区分ごとの班わけの一覧・作る・直す・CSV・削除")
     + item("passwordModal", "lock", "合言葉の管理", "作る人の画面に入るときの合言葉を変える")
     + item("openSetup", "gear", "Notionとのつなぎ（初期設定）", "メンバーDBの項目を選び直す・連携キーを変える")
     + "<hr>"
@@ -1014,6 +1014,8 @@ function editSurvey(id){
   const canUnit = s.status === "公開待ち";
   const u = s.unit || "人ごと";
   modal(`<h3 style="margin-top:0">アンケートを編集</h3><p><b>${esc(s.title)}</b></p>
+    ${canUnit ? `<label>公開日時</label><input type="datetime-local" id="ep" value="${esc(String(s.publishAt || "").slice(0, 16))}">
+    <p class="muted">この日時になると自動で公開します（15分おきに確かめるので、少し遅れることがあります）。すぐ公開するときは「今すぐ公開」を使ってください。</p>` : ""}
     <label>役職</label>${roleSelect("er", s.roleId || "")}
     <label>期</label>${kiSelect("ek", kiOf(s))}
     <label>回答の単位</label>
@@ -1054,7 +1056,16 @@ async function doToggleSecret(id, toSecret){
 async function doEdit(id){
   const s = find(id);
   const p = { roleId: document.getElementById("er").value, ki: Number(document.getElementById("ek").value) || kiOf(s), secret: document.getElementById("es").checked };
-  if(s.status === "公開待ち"){ p.unit = document.getElementById("eu").value; p.allowGuest = document.getElementById("eg").checked; }
+  if(s.status === "公開待ち"){
+    p.unit = document.getElementById("eu").value; p.allowGuest = document.getElementById("eg").checked;
+    const pub = document.getElementById("ep").value;
+    if(!pub) return toast("公開日時を入れてください");
+    if(pub !== String(s.publishAt || "").slice(0, 16)){
+      if(new Date(pub) <= new Date()) return toast("公開日時は、今より後の日時を入れてください");
+      if(s.deadline && pub.slice(0, 10) > String(s.deadline).slice(0, 10)) return toast("公開日時が締め切りより後になっています");
+      p.publishAt = pub;
+    }
+  }
   modal(`<div class="loading">保存中…</div>`);
   try {
     const r = await api("apiEditSurvey", id, p);
@@ -1136,7 +1147,7 @@ async function hanImport(){
     const info = await api("apiHanInfo");
     const cur = info.kubuns.find(k => k.active) || info.kubuns[0];
     HW = { info, kubun: cur ? cur.id : "new", newName: "", newStart: "", file: "", mode: "auto", auto: null, groups: null, issues: [], dup: [] };
-    hwRender();
+    hwList();
   } catch(e){
     sheetOpen(1, `${ic("users")}班わけ`, `<p>読み込めませんでした：${esc(errMsg(e))}</p>`, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
   }
@@ -1179,8 +1190,8 @@ function hwSetKubun(v){ HW.kubun = v; HW.auto = null; HW.man = null; if(HW.mode 
 function hwSetMode(m){ HW.mode = m; hwRender(); }
 function hwRender(){
   const body = hwPickHtml() + (HW.groups ? hwPreviewHtml() : "");
-  const foot = HW.groups ? `<button class="btn" id="hwGo" onclick="hwConfirm()">Notionに書き込む</button> <button class="btn gray" onclick="sheetClose(1)">やめる</button>`
-    : `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`;
+  const foot = HW.groups ? `<button class="btn" id="hwGo" onclick="hwConfirm()">Notionに書き込む</button> <button class="btn gray" onclick="hwBack()">やめる</button>`
+    : `<button class="btn gray" onclick="hwBack()">${ic("back")}一覧に戻る</button>`;
   const box = sheetOpen(1, `${ic("users")}班わけ`, body, foot);
   const b = box.querySelector(".sh-body"); if(HW.scroll != null){ b.scrollTop = HW.scroll; HW.scroll = null; }
 }
@@ -1396,21 +1407,115 @@ async function hwWrite(){
   const kubun = HW.kubun === "new" ? { name: HW.newName, start: HW.newStart } : { id: HW.kubun };
   try {
     const r = await api("apiHanImport", kubun, HW.groups.map(g => ({ han: g.han, memberIds: g.ids, leaderId: g.leader || "" })), !!(rm && rm.checked));
-    closeModal(); sheetClose(1);
+    closeModal();
     toast(`${r.kubunName}の班わけを保存しました（${r.groups}班・班長 ${r.leaders}名）。Notionへは1分ほどで書き写します`);
+    hwRefresh();
   } catch(e){
     modal(`<h3>書き込めませんでした</h3><p>${esc(errMsg(e))}</p><p class="muted">もう一度「書き込む」を押すと、そのままやり直せます。</p><button class="btn gray" onclick="hwConfirm()">戻る</button>`);
   }
 }
-/** いまの区分の班わけを、そのまま読み込める形（班,名前）のCSVで書き出す */
-function hwTemplate(){
-  const hans = HW.info.hans[HW.kubun] || [];
+/** 区分の班わけを、そのまま読み込める形（班,名前,班長）のCSVで書き出す */
+function hwTemplate(kid){
+  kid = kid || HW.kubun;
+  const hans = HW.info.hans[kid] || [];
   const q = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
   const lines = ["班,名前,班長"].concat(hans.flatMap(h => h.memberIds.map(id => HW.info.members.find(m => m.id === id)).filter(Boolean)
     .sort((a, b) => (b.id === h.leaderId) - (a.id === h.leaderId)).map(m => q(h.han) + "," + q(m.name) + "," + (m.id === h.leaderId ? "○" : ""))));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" }));
-  a.download = `班わけ_${hwKubunName()}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  const k = HW.info.kubuns.find(x => x.id === kid);
+  a.download = `班わけ_${k ? k.name : hwKubunName()}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  toast("CSVのダウンロードを始めました");
+}
+// ----- 班わけの一覧（区分ごと・適用開始日の新しい順）→ 詳細 → 編集・CSV・まとめて削除 -----
+// 【理由】いまどの班わけが入っているかを、編集の画面を開かずに見られるようにする。期間（適用開始日〜次の区分の前日）で並べる。
+const hwFmtD = d => d ? String(d).slice(0, 10).replace(/-/g, "/") : "";
+/** 区分の期間（適用開始日〜次の区分の適用開始日の前日） */
+function hwPeriod(k){
+  const later = HW.info.kubuns.filter(x => x.start && k.start && x.start > k.start).sort((a, b) => a.start.localeCompare(b.start))[0];
+  if(!k.start) return "適用開始日なし";
+  if(!later) return `${hwFmtD(k.start)} 〜`;
+  const e = new Date(later.start + "T00:00:00"); e.setDate(e.getDate() - 1);
+  return `${hwFmtD(k.start)} 〜 ${e.getFullYear()}/${String(e.getMonth() + 1).padStart(2, "0")}/${String(e.getDate()).padStart(2, "0")}`;
+}
+function hwStat(kid){
+  const hans = HW.info.hans[kid] || [];
+  return { hans: hans.length, people: hans.reduce((n, h) => n + h.memberIds.length, 0), leaders: hans.filter(h => h.leaderId).length };
+}
+function hwList(){
+  HW.groups = null; HW.file = "";
+  const ks = HW.info.kubuns.slice().sort((a, b) => String(b.start || "").localeCompare(String(a.start || "")));
+  const today = new Date().toISOString().slice(0, 10);
+  const card = k => {
+    const st = hwStat(k.id), pend = (HW.info.pending || []).includes(k.id), future = k.start && k.start > today;
+    return `<button type="button" class="hwl-card${k.active ? " now" : ""}" onclick="hwOpen('${k.id}')">
+      <span class="hwl-main"><b>${esc(k.name)}</b>${k.active ? '<span class="hwl-tag now">いま有効</span>' : future ? '<span class="hwl-tag">これから</span>' : ""}${pend ? `<span class="hwl-tag pend">${ic("clock")}Notionに書き写し中</span>` : ""}
+        <small>${esc(hwPeriod(k))}</small></span>
+      <span class="hwl-num">${st.hans ? `${st.hans}班・${st.people}名<small>班長 ${st.leaders}/${st.hans}</small>` : '<span class="muted">班なし</span>'}</span>${ic("forward")}</button>`;
+  };
+  const body = `<p class="muted" style="margin-top:0">区分（班替え）ごとの班わけです。適用開始日の新しい順に並んでいます。押すと班の中身を見られ、そこから直す・CSVで書き出す・まとめて削除ができます。</p>
+    ${ks.length ? `<div class="hwl">${ks.map(card).join("")}</div>` : `<div class="empty">まだ区分がありません。「新しい班わけを作る」から作ってください。</div>`}
+    <small class="field-note">Notionで直接直したときは <a href="#" onclick="hwReload();return false;">Notionから読み直す</a></small>`;
+  sheetOpen(1, `${ic("users")}班わけ`, body, `<button class="btn" onclick="hwNew()">${ic("plus")}新しい班わけを作る</button> <button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
+}
+/** 書き込み・削除のあと、シートを読み直して一覧に戻る */
+async function hwRefresh(){
+  sheetOpen(1, `${ic("users")}班わけ`, `<div class="loading sh-loading">読み込んでいます…</div>`);
+  try { HW.info = await api("apiHanInfo"); } catch(e){ toast("読み直せませんでした：" + errMsg(e)); }
+  hwList();
+}
+function hwBack(){ closeModal(); hwList(); }
+function hwNew(){
+  const empty = HW.info.kubuns.find(k => !(HW.info.hans[k.id] || []).length && k.start && k.start >= new Date().toISOString().slice(0, 10));
+  Object.assign(HW, { kubun: empty ? empty.id : "new", newName: "", newStart: "", file: "", mode: "auto", auto: null, man: null, groups: null, issues: [], dup: [], guessed: [], autoNote: "" });
+  hwRender();
+}
+/** 区分の班わけの詳細（班ごとのメンバーと班長） */
+function hwOpen(kid){
+  const k = HW.info.kubuns.find(x => x.id === kid); if(!k) return;
+  const hans = HW.info.hans[kid] || [], st = hwStat(kid);
+  const name = id => { const m = HW.info.members.find(x => x.id === id); return m ? m.name : "（退会・不明）"; };
+  const grid = hans.length ? `<div class="hw-grid hwd-grid">${hans.map(h => {
+      const ids = h.leaderId && h.memberIds.includes(h.leaderId) ? [h.leaderId].concat(h.memberIds.filter(x => x !== h.leaderId)) : h.memberIds;
+      return `<div class="hw-g"><div class="hw-gh${h.memberIds.length && !h.leaderId ? " nolead" : ""}">${esc(h.han)}班${h.memberIds.length && !h.leaderId ? "<em>班長なし</em>" : ""}<small>${h.memberIds.length}名</small></div>
+        <div class="hw-gn">${ids.map(id => `<span class="hw-chip${id === h.leaderId ? " lead" : ""}">${id === h.leaderId ? '<span class="hw-lb">班長</span>' : ""}${esc(name(id))}</span>`).join("") || '<span class="muted">だれもいません</span>'}</div></div>`;
+    }).join("")}</div>` : `<div class="empty">この区分にはまだ班がありません。</div>`;
+  modal(`<h3>${ic("users")}${esc(k.name)}の班わけ</h3>
+    <div class="hwd-meta"><span>${esc(hwPeriod(k))}</span>${k.active ? '<span class="hwl-tag now">いま有効</span>' : ""}<span>${st.hans}班・${st.people}名・班長 ${st.leaders}/${st.hans}班</span></div>
+    ${grid}
+    <div class="hwd-acts">
+      <button class="btn" onclick="hwEdit('${kid}')">${ic("pencil")}${hans.length ? "この班わけを直す" : "班わけを作る"}</button>
+      ${hans.length ? `<button class="btn gray" onclick="hwTemplate('${kid}')">${ic("download")}CSVで書き出す</button>` : ""}
+      <button class="btn gray danger" onclick="hwClearAsk('${kid}')">${ic("trash")}${hans.length ? "班をすべて削除" : "区分を削除"}</button>
+      <button class="btn gray" onclick="closeModal()">閉じる</button>
+    </div>`);
+}
+function hwEdit(kid){
+  closeModal();
+  const has = (HW.info.hans[kid] || []).length;
+  Object.assign(HW, { kubun: kid, mode: has ? "edit" : "auto", auto: null, man: null, file: "", issues: [], dup: [], guessed: [], autoNote: "" });
+  if(has) hwFromCurrent(); else { HW.groups = null; hwRender(); }
+}
+function hwClearAsk(kid){
+  const k = HW.info.kubuns.find(x => x.id === kid), st = hwStat(kid);
+  modal(`<h3>${ic("trash")}${esc(k.name)}の班を削除しますか</h3>
+    <p>${st.hans ? `${st.hans}班（${st.people}名ぶん）をまとめて削除します。` : "この区分には班がありません。"}アプリからはすぐ消え、Notionの班DBでは1分ほどでゴミ箱に移します（Notionのゴミ箱から30日以内なら戻せます）。</p>
+    <p class="muted">これまでのアンケートの班は、公開したときのまま残ります。</p>
+    ${k.active ? `<p class="muted">「${esc(k.name)}」はいま有効な区分なので、区分そのものは残します。</p>`
+      : `<label class="hw-old"><input type="checkbox" id="hwKubunToo" ${st.hans ? "" : "checked"}> 区分（${esc(k.name)}）もゴミ箱に移す（テストで作った区分など）</label>`}
+    <button class="btn danger" id="hwClr" onclick="hwClear('${kid}')">削除する</button> <button class="btn gray" onclick="hwOpen('${kid}')">やめる</button>`);
+}
+async function hwClear(kid){
+  const too = document.getElementById("hwKubunToo");
+  btnBusy(document.getElementById("hwClr"), "削除しています…");
+  try {
+    const r = await api("apiHanClear", kid, !!(too && too.checked));
+    closeModal();
+    toast(`${r.kubunName}の班を${r.removed}班削除しました${r.kubunRemoved ? "（区分も削除）" : ""}。Notionへは1分ほどで反映します`);
+    hwRefresh();
+  } catch(e){
+    modal(`<h3>削除できませんでした</h3><p>${esc(errMsg(e))}</p><button class="btn gray" onclick="hwOpen('${kid}')">戻る</button>`);
+  }
 }
 // ----- アプリで班を分ける（人数をそろえ、前の区分で同じ班だった人をなるべく離す） -----
 /** 前の区分（いま選んでいる区分より前で、班があるいちばん新しいもの） */
