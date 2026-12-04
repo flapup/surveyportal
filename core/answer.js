@@ -170,13 +170,13 @@ function render(){
   const past = list.filter(s => s.status === "締め切り" && (s.state === "回答済み" || s.state === "未回答"));
   const pastMiss = past.filter(s => s.state === "未回答").length;
   const first = me().name.split(/[\s　]/)[0];
-  const row = (s, open) => `<div class="li r3">
+  const row = (s, open) => `<div class="li r3${s.secret ? "" : " tap"}"${s.secret ? "" : ` role="button" tabindex="0" onclick="cardView(event,'${s.id}')" onkeydown="if(event.key==='Enter')cardView(event,'${s.id}')"`}>
       <div class="t">${esc(s.title)}${sub(s)}</div>
       <div class="dl">締め切り ${fmtDl(s.deadline)}${open ? leftHtml(s.deadline) : ""}</div>
       <div class="at">回答 ${fmt(s.answeredAt)}${s.edited ? '<span class="edited">修正済み</span>' : ""}</div>
       <div class="acts">${s.secret
         ? (open && s.formUrl ? `<button class="mini" onclick="redoMine('${s.id}')">答え直す</button>` : "")
-        : `<button class="mini gray" onclick="viewMine('${s.id}')">回答を見る</button>${open && s.editUrl ? `<button class="mini" onclick="editMine('${s.id}')">修正する</button>` : ""}`}</div></div>`;
+        : (open && s.editUrl ? `<button class="mini" onclick="editMine('${s.id}')">修正する</button>` : "")}</div></div>`;
 
   const pc = isPC();
   const on = k => !pc || k === aSec;          // PCは左のメニューで選んだ画面だけ出す
@@ -235,12 +235,13 @@ function pastRows(){
 /** 締め切り済みの1行。左に「回答済み／未回答」のタグ、未回答の行は赤く目立たせる */
 function pastRowHtml(s){
   const miss = s.state === "未回答";
-  return `<div class="li c${miss ? " miss" : ""}">
+  const tap = !miss && !s.secret;
+  return `<div class="li c${miss ? " miss" : ""}${tap ? " tap" : ""}"${tap ? ` role="button" tabindex="0" onclick="cardView(event,'${s.id}')" onkeydown="if(event.key==='Enter')cardView(event,'${s.id}')"` : ""}>
       <div class="tg">${miss ? '<span class="tag miss">未回答</span>' : '<span class="tag done">回答済み</span>'}</div>
       <div class="t">${esc(s.title)}${sub(s)}</div>
       <div class="prog pr">${miss ? "締め切りまでに回答がありませんでした" : `回答 ${fmt(s.answeredAt)}${s.edited ? '<span class="edited">修正済み</span>' : ""}`}</div>
       <div class="dl">締め切り ${fmtDl(s.deadline)}</div>
-      <div class="acts">${!miss && !s.secret ? `<button class="mini gray" onclick="viewMine('${s.id}')">回答を見る</button>` : ""}</div></div>`;
+      <div class="acts"></div></div>`;
 }
 const monthOfDl = s => { const m = String(s.deadline).match(/^(\d{4})-(\d{2})/); return m ? `${m[1]}年${Number(m[2])}月締め切り` : "締め切り日なし"; };
 function pastListHtml(){
@@ -283,32 +284,63 @@ function updatePast(){
 // ----- フォームを別ウィンドウで開く -----
 // フォームは横に小さい別ウィンドウで開く。閉じるか「回答を終えて戻る」を押すと、この画面に戻って一覧を最新にする。
 // スマホなどでウィンドウを止められたときは、別タブで開く（戻ってきたら自動で最新になる）。
-let formWin = null, formTimer = null;
+
+/**
+ * フォームを、画面の右からスライドして出すパネルの中に開く（Googleフォームの埋め込み表示）。
+ * PCは右側に幅760pxまで、スマホは画面いっぱい。一覧は後ろに残す。
+ * 送信したかどうかはフォームの中を見られないので、閉じたら一覧を最新にする（1分後にもう一度）。
+ * 【理由】別ウィンドウだと、スマホでは画面が切り替わって戻り方が分かりにくく、PCでもウィンドウが後ろに隠れることがあったため
+ */
+function embedUrl(url){
+  try { const u = new URL(url); u.searchParams.set("embedded", "true"); return u.href; } catch(e){ return url; }
+}
 function openFormWin(url, title, mode){
-  const w = Math.min(760, Math.round(screen.availWidth * 0.6)), h = Math.round(screen.availHeight * 0.9);
-  const left = screen.availWidth - w, top = 0;
-  formWin = window.open(url, "surveyAnswer", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
-  if(!formWin){ window.open(url, "_blank"); return; }
-  formWin.focus();
-  modal(`<h3 style="margin-top:0">${ic("pencil")}${mode === "edit" ? "回答を修正中" : "回答中"}</h3>
-    <p><b>${esc(title)}</b></p>
-    <p>開いたウィンドウでフォームに答えて、<b>「送信」を押してください</b>。送信したら、ウィンドウを閉じるか、下のボタンを押すとこの画面に戻ります。</p>
-    <button class="btn gray" onclick="formWin && formWin.focus()">フォームを前に出す</button>
-    <button class="btn" onclick="finishForm()">回答を終えて戻る</button>`);
-  clearInterval(formTimer);
-  formTimer = setInterval(() => { if(!formWin || formWin.closed) finishForm(); }, 800);
+  closeModal();
+  closeFormPanel(true);
+  const wrap = document.createElement("div");
+  wrap.id = "formPanel"; wrap.className = "fp-ov";
+  wrap.innerHTML = `<div class="fp" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="fp-head">
+        <button type="button" class="sh-btn" aria-label="閉じて一覧に戻る" onclick="finishForm()">${ic("back")}</button>
+        <div class="fp-title"><small>${mode === "edit" ? "回答を修正中" : "回答中"}</small>${esc(title)}</div>
+        <a class="sh-btn" href="${esc(url)}" target="_blank" rel="noopener" aria-label="別のタブで開く" title="別のタブで開く">${ic("link")}</a>
+      </div>
+      <div class="fp-note">フォームに答えて「送信」を押したら、左上の矢印か下の「回答を終えて戻る」で一覧に戻ってください。</div>
+      <div class="fp-body"><div class="loading">フォームを読み込み中…</div><iframe src="${esc(embedUrl(url))}" title="${esc(title)}" onload="this.previousElementSibling && this.previousElementSibling.remove()"></iframe></div>
+      <div class="fp-foot"><button class="btn" onclick="finishForm()">回答を終えて戻る</button></div>
+    </div>`;
+  wrap.addEventListener("click", e => { if(e.target === wrap) finishForm(); });
+  document.body.appendChild(wrap);
+  document.body.classList.add("fp-open");
+  requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add("in")));
+}
+/** パネルを閉じる（右へスライドして消える）。now＝動きなしですぐ消す */
+function closeFormPanel(now){
+  const w = document.getElementById("formPanel"); if(!w) return false;
+  w.id = ""; document.body.classList.remove("fp-open");
+  if(now || matchMedia("(prefers-reduced-motion: reduce)").matches){ w.remove(); return true; }
+  w.classList.remove("in"); setTimeout(() => w.remove(), 300);
+  return true;
 }
 function finishForm(){
-  clearInterval(formTimer); formTimer = null;
-  try { if(formWin && !formWin.closed) formWin.close(); } catch(e){}
-  formWin = null;
-  modal(`<h3 style="margin-top:0">${ic("check")}おつかれさまでした</h3>
-    <p>送信した回答は、1分ほどで「回答済み」に変わります。</p>
-    <button class="btn" onclick="closeModal()">一覧に戻る</button>`);
+  if(!closeFormPanel()) return;
+  toast("送信した回答は、1分ほどで「回答済み」に変わります");
   load();
   setTimeout(load, 60000);  // 反映に時間がかかったときのために、1分後にもう一度最新にする
 }
+document.addEventListener("keydown", e => { if(e.key === "Escape" && document.getElementById("formPanel")) finishForm(); });
+// 画面の左はしからの右スワイプでも閉じる（共通ルール）
+(function(){
+  let x0 = 0, y0 = 0, on = false;
+  document.addEventListener("touchstart", e => { const t = e.touches[0]; on = !!document.getElementById("formPanel") && t.clientX <= 28; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+  document.addEventListener("touchend", e => { if(!on) return; on = false; const t = e.changedTouches[0]; if(t.clientX - x0 > 80 && Math.abs(t.clientY - y0) < 60) finishForm(); });
+})();
 
+/** 回答済みのカードを押したら、自分（自分の班）の回答を出す。カードの中のボタンはそのボタンの動きだけ */
+function cardView(ev, id){
+  if(ev.target.closest("button, a")) return;
+  viewMine(id);
+}
 /** 名前が入った状態でフォームを開く */
 function answer(id){
   const s = find(id);
@@ -347,5 +379,5 @@ async function viewMine(id){
   } catch(e) { modal(`<p>読み込みに失敗しました：${esc(errMsg(e))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`); }
 }
 // 別タブで答えて戻ってきたときも、自動で最新にする
-document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && me() && !formWin) load(); });
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && me() && !document.getElementById("formPanel")) load(); });
 load();
