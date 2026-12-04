@@ -14,7 +14,8 @@
 <link rel="icon" type="image/png" href="https://flapup.github.io/surveyportal/assets/favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="https://flapup.github.io/surveyportal/assets/app-icon-touch-180.png?v=6">
 <script src="config.js"></script>
-<script src="https://flapup.github.io/surveyportal/core/loader.js" data-page="answer"></script>
+<!-- 本体の読み込み口。10分ごとに変わる番号を付けて、ホーム画面のアプリやブラウザに古い loader.js が残らないようにする -->
+<script>document.write('<script src="https://flapup.github.io/surveyportal/core/loader.js?t=' + Math.floor(Date.now() / 600000) + '" data-page="answer"><\/script>');</script>
 </head>
 <body></body>
 </html>
