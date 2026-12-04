@@ -127,3 +127,31 @@
 .lb-row{display:flex;width:100%;align-items:baseline;justify-content:space-between;gap:8px;white-space:nowrap}
 .lb-row .pubclr{margin-left:auto;font-size:12px;color:#787774;font-weight:400}
 .field-note{display:block;font-size:12px;color:#787774;margin-top:4px}
+
+/* 班わけの読み込み */
+.hw-pick{display:grid;gap:14px;margin-bottom:16px}
+.hw-new{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hw-file{display:flex;align-items:center;gap:8px;border:1px dashed #cfcfcf;border-radius:8px;padding:12px 14px;cursor:pointer;background:#fafafa;color:var(--title);font-size:14px}
+.hw-file input{display:none}
+.hw-file .ic{color:var(--red)}
+.hw-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin:4px 0 12px}
+.hw-sum .ic{color:var(--red)}
+.hw-warn{border-color:#f0d9b5;background:#fffaf2;margin-bottom:12px;padding:12px 14px}
+.hw-iss{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #f0e6d6}
+.hw-iss span small{display:block;color:#888;font-size:12px}
+.hw-iss select{max-width:55%}
+.hw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.hw-g{background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px}
+.hw-none{margin-top:12px;background:#fafafa}
+.hw-gh{font-weight:bold;color:var(--title);margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline}
+.hw-gh small{font-weight:normal;color:#888;font-size:12px}
+.hw-gn{display:flex;flex-wrap:wrap;gap:6px}
+.hw-chip{background:#f6f6f6;border:1px solid #e6e6e6;border-radius:4px;padding:4px 10px;font-size:14px;cursor:pointer;font-family:inherit;color:var(--title)}
+.hw-chip:hover{border-color:var(--red)}
+.hw-dest{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin-bottom:6px}
+.hw-dest .mini{display:flex;flex-direction:column;align-items:center;padding:8px 6px;font-size:14px}
+.hw-dest .mini small{font-size:11px;opacity:.75}
+.hw-conf{margin:0 0 10px;padding-left:1.2em;line-height:1.8}
+.hw-old input{width:auto;flex:none;margin:3px 0 0}
+.hw-old{display:flex;justify-content:flex-start;gap:8px;align-items:flex-start;font-size:14px;color:var(--title);margin:4px 0 8px}
+@media(max-width:600px){.hw-new{grid-template-columns:1fr}.hw-grid{grid-template-columns:1fr 1fr}}

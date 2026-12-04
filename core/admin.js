@@ -616,6 +616,7 @@ function openSettingsMenu(ev){
       + `<p class="muted" style="margin:6px 14px 8px;font-size:12px">ほかの設定は、合言葉を入れて入ったあとに使えます</p>`
     : item("roleManager", "list", "役職の管理", "追加・名前の変更・使う／使わない・並び順")
     + item("reloadMaster", "refresh", "メンバー・班・役職をNotionから読み直す", "Notionで入会・退会・班替えをしたあとに（ふだんは1日1回、自動）")
+    + item("hanImport", "users", "班わけを読み込む", "班わけのCSVを読み込み、確かめてからNotionの班に書き込む")
     + item("passwordModal", "lock", "合言葉の管理", "作る人の画面に入るときの合言葉を変える")
     + item("openSetup", "gear", "Notionとのつなぎ（初期設定）", "メンバーDBの項目を選び直す・連携キーを変える")
     + "<hr>"
@@ -1100,5 +1101,205 @@ function csvCopy(){
   // スプレッドシートにそのまま貼れるよう、タブ区切りでコピーする
   if(navigator.clipboard) navigator.clipboard.writeText(CSV.tsv).then(done).catch(fallback); else fallback();
   function fallback(){ const t = document.querySelector(".csv-box"); if(t){ t.select(); document.execCommand("copy"); done(); } }
+}
+// ----- 班わけの読み込み（CSV → 画面で確認・入れ替え → Notionの班DBへ） -----
+// 班の数はCSVに書かれたとおり。アプリは班を増やしたり減らしたりしない。書き込む前に必ず案を見せる。
+let HW = null; // 班わけ画面の状態 { info, kubun, newName, newStart, file, groups:[{han, ids[]}], issues:[{raw, han, cands[]}], dup:[] }
+const hwKey = s => String(s || "").normalize("NFKC").replace(/[\s　]/g, "").replace(/(さん|様)$/, "");
+const hwMember = id => (HW.info.members.find(m => m.id === id) || { name: "（不明）" });
+async function hanImport(){
+  sheetOpen(1, `${ic("users")}班わけを読み込む`, `<div class="loading sh-loading">Notionから区分・班・メンバーを読んでいます…</div>`);
+  try {
+    const info = await api("apiHanInfo");
+    const cur = info.kubuns.find(k => k.active) || info.kubuns[0];
+    HW = { info, kubun: cur ? cur.id : "new", newName: "", newStart: "", file: "", groups: null, issues: [], dup: [] };
+    hwRender();
+  } catch(e){
+    sheetOpen(1, `${ic("users")}班わけを読み込む`, `<p>読み込めませんでした：${esc(errMsg(e))}</p>`, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
+  }
+}
+function hwKubunName(){
+  if(HW.kubun === "new") return HW.newName || "新しい区分";
+  const k = HW.info.kubuns.find(x => x.id === HW.kubun); return k ? k.name : "";
+}
+/** 区分を選ぶ欄とCSVを選ぶ欄（最初の画面） */
+function hwPickHtml(){
+  const opts = HW.info.kubuns.map(k => `<option value="${k.id}" ${HW.kubun === k.id ? "selected" : ""}>${esc(k.name)}${k.start ? `（${esc(k.start.replace(/-/g, "/"))}〜）` : ""}${k.active ? "・いま有効" : ""}</option>`).join("");
+  const cnt = HW.kubun !== "new" ? (HW.info.hans[HW.kubun] || []).length : 0;
+  return `<div class="hw-pick">
+    <div><label>どの区分の班わけですか</label>
+      <select onchange="hwSetKubun(this.value)">${opts}<option value="new" ${HW.kubun === "new" ? "selected" : ""}>＋ 新しい区分を作る</option></select>
+      ${HW.kubun !== "new" ? `<small class="field-note">${cnt ? `いまこの区分には ${cnt}班 あります。同じ班名は書き換え、CSVにない班はゴミ箱に移せます。` : "この区分にはまだ班がありません。"}</small>` : ""}</div>
+    ${HW.kubun === "new" ? `<div class="hw-new"><div><label>区分の名前</label><input placeholder="例：30期A" value="${esc(HW.newName)}" oninput="HW.newName=this.value.trim()"></div>
+      <div><label>適用開始日</label><input type="date" value="${esc(HW.newStart)}" onchange="HW.newStart=this.value"></div></div>` : ""}
+    <div><label>班わけのCSV</label>
+      <label class="hw-file">${ic("file")}<span>${HW.file ? esc(HW.file) + "（選び直す）" : "CSVファイルを選ぶ"}</span><input type="file" accept=".csv,text/csv,.txt" onchange="hwRead(this)"></label>
+      <small class="field-note">形は2通り読めます：①「班」「名前」の2列で1人1行　②1行目に班名を並べ、その下に名前を並べる。Excelで保存したCSV（Shift_JIS）もそのまま読めます。
+      ${HW.kubun !== "new" && cnt ? `<a href="#" onclick="hwTemplate();return false;">いまの班わけをCSVで書き出す</a>` : ""}</small></div>
+  </div>`;
+}
+function hwSetKubun(v){ HW.kubun = v; hwRender(); }
+function hwRender(){
+  const body = hwPickHtml() + (HW.groups ? hwPreviewHtml() : "");
+  const foot = HW.groups ? `<button class="btn" id="hwGo" onclick="hwConfirm()">Notionに書き込む</button> <button class="btn gray" onclick="sheetClose(1)">やめる</button>`
+    : `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`;
+  const box = sheetOpen(1, `${ic("users")}班わけを読み込む`, body, foot);
+  const b = box.querySelector(".sh-body"); if(HW.scroll != null){ b.scrollTop = HW.scroll; HW.scroll = null; }
+}
+// ----- CSVの読み取り -----
+/** 文字コードを見分けて読む（UTF-8で読めなければShift_JIS） */
+function hwDecode(buf){
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch(e){ return new TextDecoder("shift_jis").decode(buf); }
+}
+/** CSVを行×列の配列にする（"" で囲んだ値・値の中の改行とカンマに対応） */
+function hwParseCsv(text){
+  text = text.replace(/^﻿/, "");
+  const rows = []; let row = [], cell = "", q = false;
+  for(let i = 0; i < text.length; i++){
+    const c = text[i];
+    if(q){ if(c === '"'){ if(text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if(c === '"') q = true;
+    else if(c === ",") { row.push(cell); cell = ""; }
+    else if(c === "\n" || c === "\r"){ if(c === "\r" && text[i+1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if(cell !== "" || row.length){ row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(v => v.trim())).filter(r => r.some(v => v));
+}
+const hwHanName = s => String(s || "").normalize("NFKC").trim().replace(/班$/, "").trim();
+/** 行×列から [{han, names[]}] を作る。①「班」「名前」の列があれば1人1行、なければ②1行目が班名 */
+function hwGroupsFromRows(rows){
+  if(!rows.length) throw new Error("CSVに中身がありません");
+  const head = rows[0];
+  const hc = head.findIndex(v => /班/.test(v)), nc = head.findIndex(v => /名前|氏名|メンバー/.test(v));
+  const map = new Map();
+  const add = (han, name) => { han = hwHanName(han); if(!han || !String(name || "").trim()) return; if(!map.has(han)) map.set(han, []); map.get(han).push(String(name).trim()); };
+  if(hc >= 0 && nc >= 0 && hc !== nc){
+    let last = "";
+    rows.slice(1).forEach(r => { const h = r[hc] || last; last = h; add(h, r[nc]); });
+  } else {
+    head.forEach((h, j) => { if(!hwHanName(h)) return; rows.slice(1).forEach(r => add(h, r[j])); });
+  }
+  if(!map.size) throw new Error("班と名前を読み取れませんでした。1行目に「班」「名前」の見出しを入れるか、1行目に班名を並べてください");
+  return [...map].map(([han, names]) => ({ han, names }));
+}
+/** 名前をメンバーに照らし合わせる。見つからない・同姓同名は「確かめてほしい名前」に回す */
+function hwMatch(raw){
+  const byName = {}, byKana = {};
+  HW.info.members.forEach(m => { (byName[hwKey(m.name)] = byName[hwKey(m.name)] || []).push(m.id); if(m.kana) (byKana[hwKey(m.kana)] = byKana[hwKey(m.kana)] || []).push(m.id); });
+  const groups = [], issues = [], where = {};
+  raw.forEach(g => {
+    const ids = [];
+    g.names.forEach(n => {
+      const k = hwKey(n), c = byName[k] || byKana[k] || [];
+      if(c.length === 1){ if(where[c[0]]) { HW.dup.push({ name: n, a: where[c[0]], b: g.han }); return; } where[c[0]] = g.han; ids.push(c[0]); }
+      else issues.push({ raw: n, han: g.han, cands: c });
+    });
+    groups.push({ han: g.han, ids });
+  });
+  groups.sort((a, b) => a.han.localeCompare(b.han, "ja", { numeric: true }));
+  return { groups, issues };
+}
+function hwRead(input){
+  const f = input.files && input.files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      HW.dup = [];
+      const m = hwMatch(hwGroupsFromRows(hwParseCsv(hwDecode(rd.result))));
+      HW.groups = m.groups; HW.issues = m.issues; HW.file = f.name;
+      hwRender();
+      toast(`${HW.groups.length}班を読み込みました。案を確かめてください`);
+    } catch(e){ HW.file = ""; hwRender(); modal(`<h3>${ic("file")}CSVを読めませんでした</h3><p>${esc(errMsg(e))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`); }
+  };
+  rd.readAsArrayBuffer(f);
+}
+// ----- 案の表示と入れ替え -----
+const hwPlaced = () => new Set(HW.groups.flatMap(g => g.ids));
+const hwNoHan = () => { const p = hwPlaced(); return HW.info.members.filter(m => !p.has(m.id)); };
+function hwPreviewHtml(){
+  const total = HW.groups.reduce((n, g) => n + g.ids.length, 0);
+  const sizes = HW.groups.map(g => g.ids.length), mn = Math.min(...sizes), mx = Math.max(...sizes);
+  const placed = hwPlaced();
+  const issues = HW.issues.length ? `<div class="panel hw-warn"><b>${ic("search")}名前が見つからなかった人（${HW.issues.length}名）</b>
+      <p class="muted">在籍中のメンバーから選んでください。選ばなければ、班には入れません。</p>
+      ${HW.issues.map((x, i) => `<div class="hw-iss"><span><b>${esc(x.raw)}</b><small>${esc(x.han)}班</small></span>
+        <select onchange="hwFix(${i}, this.value)"><option value="">（班に入れない）</option>
+        ${(x.cands.length ? x.cands.map(hwMember) : HW.info.members).filter(m => !placed.has(m.id)).map(m => `<option value="${m.id}">${esc(m.name)}${m.kana ? `（${esc(m.kana)}）` : ""}</option>`).join("")}</select></div>`).join("")}</div>` : "";
+  const dup = HW.dup.length ? `<div class="panel hw-warn"><b>2つの班に書かれていた人</b><p class="muted">先に書かれていた班に入れています。違うときは名前をタップして移してください。</p>
+      ${HW.dup.map(d => `<div class="hw-iss"><span><b>${esc(d.name)}</b><small>${esc(d.a)}班・${esc(d.b)}班 → ${esc(d.a)}班に入れました</small></span></div>`).join("")}</div>` : "";
+  const nohan = hwNoHan();
+  const chip = (id, gi) => `<button type="button" class="hw-chip" onclick="hwMoveModal('${id}',${gi})">${esc(hwMember(id).name)}</button>`;
+  return `<div class="hw-sum">${ic("check")}<b>${HW.groups.length}班・${total}名</b><span class="muted">1班 ${mn === mx ? mn : mn + "〜" + mx}名　名前をタップすると、ほかの班に移せます</span></div>
+    ${issues}${dup}
+    <div class="hw-grid">${HW.groups.map((g, gi) => `<div class="hw-g"><div class="hw-gh">${esc(g.han)}班<small>${g.ids.length}名</small></div>
+      <div class="hw-gn">${g.ids.map(id => chip(id, gi)).join("") || '<span class="muted">だれもいません</span>'}</div></div>`).join("")}</div>
+    ${nohan.length ? `<div class="hw-g hw-none"><div class="hw-gh">班に入っていない在籍中の人<small>${nohan.length}名</small></div>
+      <div class="hw-gn">${nohan.map(m => chip(m.id, -1)).join("")}</div></div>` : ""}`;
+}
+function hwKeep(){ const b = SH[1] && SH[1].box && SH[1].box.querySelector(".sh-body"); HW.scroll = b ? b.scrollTop : null; }
+function hwFix(i, id){
+  const x = HW.issues[i]; if(!id) return;
+  const g = HW.groups.find(g => g.han === x.han); if(g) g.ids.push(id);
+  HW.issues.splice(i, 1); hwKeep(); hwRender();
+}
+function hwMoveModal(id, fi){
+  const m = hwMember(id), from = fi >= 0 ? HW.groups[fi].han : "";
+  modal(`<h3>${ic("users")}${esc(m.name)}さんを移す</h3>
+    <p class="muted" style="margin-top:0">いまは ${from ? esc(from) + "班" : "班に入っていません"}。移す先の班を選んでください。</p>
+    <div class="hw-dest">${HW.groups.map((g, gi) => `<button type="button" class="mini ${gi === fi ? "" : "gray"}" ${gi === fi ? "disabled" : ""} onclick="hwMove('${id}',${gi})">${esc(g.han)}班<small>${g.ids.length}名</small></button>`).join("")}</div>
+    <p class="muted">「Notionに書き込む」を押すまでは、Notionは変わりません。</p>
+    ${from ? `<button class="btn gray" onclick="hwMove('${id}',-1)">班から外す</button>` : ""} <button class="btn gray" onclick="closeModal()">やめる</button>`);
+}
+function hwMove(id, ti){
+  HW.groups.forEach(g => { g.ids = g.ids.filter(x => x !== id); });
+  const to = ti >= 0 ? HW.groups[ti].han : "";
+  if(to) HW.groups[ti].ids.push(id);
+  closeModal(); hwKeep(); hwRender();
+  toast(to ? `${hwMember(id).name}さんを${to}班に移しました` : `${hwMember(id).name}さんを班から外しました`);
+}
+// ----- 書き込み -----
+function hwConfirm(){
+  if(HW.kubun === "new"){
+    if(!HW.newName) return toast("新しい区分の名前を入れてください");
+    if(!HW.newStart) return toast("新しい区分の適用開始日を入れてください");
+    if(HW.info.kubuns.some(k => hwKey(k.name) === hwKey(HW.newName))) return toast(`「${HW.newName}」はもうあります。上の欄で選んでください`);
+  }
+  const names = new Set(HW.groups.map(g => g.han));
+  const old = HW.kubun === "new" ? [] : (HW.info.hans[HW.kubun] || []).filter(h => !names.has(h.han));
+  const upd = HW.kubun === "new" ? 0 : HW.groups.filter(g => (HW.info.hans[HW.kubun] || []).some(h => h.han === g.han)).length;
+  const total = HW.groups.reduce((n, g) => n + g.ids.length, 0);
+  modal(`<h3>${ic("users")}Notionに書き込みますか</h3>
+    <ul class="hw-conf">
+      <li>区分：<b>${esc(hwKubunName())}</b>${HW.kubun === "new" ? `（新しく作ります・${esc(HW.newStart.replace(/-/g, "/"))}から）` : ""}</li>
+      <li>${HW.groups.length}班・${total}名（${upd ? `書き換え ${upd}班・` : ""}新しく作る ${HW.groups.length - upd}班）</li>
+      ${HW.issues.length ? `<li>名前が見つからなかった ${HW.issues.length}名は、班に入れません</li>` : ""}
+      ${hwNoHan().length ? `<li>班に入っていない在籍中の人が ${hwNoHan().length}名 います（アンケートでは「未所属」になります）</li>` : ""}
+    </ul>
+    ${old.length ? `<label class="hw-old"><input type="checkbox" id="hwRemove" checked> CSVになかった班（${old.map(h => esc(h.han)).join("、")}）をゴミ箱に移す</label>` : ""}
+    <p class="muted">これまでのアンケートの班は、公開したときのまま残ります。</p>
+    <button class="btn" id="hwDo" onclick="hwWrite()">書き込む</button> <button class="btn gray" onclick="closeModal()">やめる</button>`);
+}
+async function hwWrite(){
+  const rm = document.getElementById("hwRemove");
+  btnBusy(document.getElementById("hwDo"), "書き込んでいます…");
+  const kubun = HW.kubun === "new" ? { name: HW.newName, start: HW.newStart } : { id: HW.kubun };
+  try {
+    const r = await api("apiHanImport", kubun, HW.groups.map(g => ({ han: g.han, memberIds: g.ids })), !!(rm && rm.checked));
+    closeModal(); sheetClose(1);
+    toast(`${r.kubunName}の班わけを書き込みました（新しく ${r.created}・書き換え ${r.updated}${r.removed ? `・ゴミ箱へ ${r.removed}` : ""}）`);
+  } catch(e){
+    modal(`<h3>書き込めませんでした</h3><p>${esc(errMsg(e))}</p><p class="muted">途中まで書き込んでいることがあります。もう一度「書き込む」を押すと、同じ班名は上書きされるので、そのままやり直せます。</p><button class="btn gray" onclick="hwConfirm()">戻る</button>`);
+  }
+}
+/** いまの区分の班わけを、そのまま読み込める形（班,名前）のCSVで書き出す */
+function hwTemplate(){
+  const hans = HW.info.hans[HW.kubun] || [];
+  const q = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const lines = ["班,名前"].concat(hans.flatMap(h => h.memberIds.map(id => HW.info.members.find(m => m.id === id)).filter(Boolean).map(m => q(h.han) + "," + q(m.name))));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" }));
+  a.download = `班わけ_${hwKubunName()}.csv`; document.body.appendChild(a); a.click(); a.remove();
 }
 load();
