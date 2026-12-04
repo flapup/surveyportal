@@ -345,3 +345,7 @@
 .ra-fold>summary{flex-wrap:nowrap}
 .ra-sn,.ra-sc{flex:none}
 .ra-sp{flex:1 1 auto;flex-basis:auto;min-width:0;padding-left:4px}
+.ra-tools{align-items:center}
+.ra-rm{margin-right:auto}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.ra-tools{flex-wrap:wrap}.ra-tools a{white-space:nowrap}@media(max-width:600px){.ra-rm{flex-basis:100%;justify-content:center}}

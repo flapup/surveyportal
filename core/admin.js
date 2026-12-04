@@ -390,7 +390,7 @@ function clearPub(){
 // ----- 役職の担当（期ごと）：だれがどの役職かを期ごとに見る・次の期に写す -----
 // 【理由】役職は期ごとに替わる。次の期の担当を先に登録でき、あとから「29期の運営はだれだったか」も見返せるようにする。
 //  担当のつなぎ直しはNotionの「役職の担当」DBで行う（ひろみんが選んだ場所）。画面では確かめることと、前の期を写すことだけをする。
-let RA = null, RA_KI = 0;
+let RA = null, RA_KI = 0, RA_OPEN = false;
 async function roleAssign(){
   sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, `<div class="loading sh-loading">読み込んでいます…</div>`);
   try { RA = await api("apiRoleAssign"); } catch(e){ sheetOpen(1, "役職の担当", `<div class="empty">読み込めませんでした：${esc(errMsg(e))}</div>`); return; }
@@ -405,11 +405,12 @@ function roleAssignRender(){
   const body = `<div class="ra-bar"><label>期</label><select onchange="RA_KI=Number(this.value);roleAssignRender()">${kis.map(k => `<option value="${k}" ${k === RA_KI ? "selected" : ""}>${k}期${k === RA.ki ? "（今期）" : k === RA.ki + 1 ? "（次の期）" : ""}</option>`).join("")}</select>
       <span class="ra-links"><a href="#" onclick="roleAssignReload();return false;">${ic("refresh")}Notionから読み直す</a>${RA.dbUrl ? `<a href="${esc(RA.dbUrl)}" target="_blank" rel="noopener">${ic("link")}Notionで開く</a>` : ""}</span></div>
     <p class="muted">${RA_KI}期に、だれがどの役職かの一覧です。「担当を選ぶ」でメンバーを選ぶと、すぐに保存され、Notionの「役職の担当」DBにも1分ほどで書き写します。役職でしぼったアンケートは、そのアンケートの期の担当で対象者が決まります。</p>
-    <div class="ra-tools"><a href="#" onclick="raFoldAll(true);return false;">すべて開く</a><a href="#" onclick="raFoldAll(false);return false;">すべて閉じる</a></div>
+    <div class="ra-tools"><button class="mini gray ra-rm" onclick="roleManager()">${ic("list")}役職を編集（追加・名前・まとまり・削除）</button><a href="#" onclick="raFoldAll(true);return false;">すべて開く</a><a href="#" onclick="raFoldAll(false);return false;">すべて閉じる</a></div>
     <div class="ra-list">${raListHtml(rs, rows, nm)}</div>
     ${prev ? `<div class="ra-copy"><p class="muted">${RA_KI - 1}期の担当をそのまま${RA_KI}期に写せます。${RA_KI}期にすでにある役職はそのままにします。写したあと、替わった人だけNotionで直してください。</p>
       <button class="btn gray" id="raCopy" onclick="roleAssignCopy(${RA_KI - 1}, ${RA_KI})">${ic("copy")}${RA_KI - 1}期の担当を${RA_KI}期に写す</button></div>` : ""}`;
-  sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, body, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
+  RA_OPEN = true;
+  sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, body, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`, () => { RA_OPEN = false; });
 }
 /**
  * 役職の担当の一覧。役職ごとに開け閉めできる（見出しに人数と名前の一部を出す）。まとまりは、開くと中の役職が並ぶ。
@@ -631,7 +632,7 @@ function roleManager(){
   const rows = roleFlat(ROLES).map(r => { const i = ROLES.indexOf(r); const kid = r.parentId && ROLES.some(p => p.id === r.parentId); return `<div class="rm-row${r.active ? "" : " off"}${kid ? " rm-kid" : ""}${kidsOf(r.id) ? " rm-grp" : ""}">
       <div class="rm-move"><button class="mini gray" title="上へ" ${i === 0 ? "disabled" : ""} onclick="moveRole('${r.id}',-1)">${ic("up")}</button><button class="mini gray" title="下へ" ${i === ROLES.length - 1 ? "disabled" : ""} onclick="moveRole('${r.id}',1)">${ic("down")}</button></div>
       <div class="rm-name">${kid ? '<span class="rm-l">└</span>' : ""}${esc(r.name)}${kidsOf(r.id) ? `<span class="rm-g">まとまり・${kidsOf(r.id)}</span>` : ""}${r.active ? "" : '<span class="rm-off">使わない</span>'}</div>
-      <div class="rm-acts"><button class="mini gray" onclick="renameRoleModal('${r.id}')">${ic("pencil")}名前を変える</button>${kid ? `<button class="mini gray" onclick="parentRoleModal('${r.id}')">${ic("users")}まとまり</button>` : `<button class="mini gray" onclick="kidsRoleModal('${r.id}')">${ic("users")}中の役職を選ぶ</button>`}<button class="mini${r.active ? " gray" : ""}" onclick="setRoleActive('${r.id}', ${!r.active})">${r.active ? "使わないにする" : "使うに戻す"}</button></div>
+      <div class="rm-acts"><button class="mini gray" onclick="renameRoleModal('${r.id}')">${ic("pencil")}名前を変える</button>${kid ? `<button class="mini gray" onclick="parentRoleModal('${r.id}')">${ic("users")}まとまり</button>` : `<button class="mini gray" onclick="kidsRoleModal('${r.id}')">${ic("users")}中の役職を選ぶ</button>`}<button class="mini${r.active ? " gray" : ""}" onclick="setRoleActive('${r.id}', ${!r.active})">${r.active ? "使わないにする" : "使うに戻す"}</button><button class="mini gray danger" onclick="deleteRoleModal('${r.id}')">${ic("trash")}削除</button></div>
     </div>`; }).join("");
   modal(`<h3 style="margin-top:0">${ic("users")}役職の管理</h3>
     <p class="muted">「まとまり」で、役職を別の役職の中に入れられます（例：「ビジホス」の中に「グリーター」）。アンケートの対象にまとまりを選ぶと、中の役職の人がまとめて対象になります。「使わない」にした役職は、作成欄と「表示する役職」に出なくなります。過去のアンケートには役職名が残り、「使うに戻す」でいつでも戻せます。上下の矢印で、プルダウンに並ぶ順番を変えられます。</p>
@@ -644,6 +645,7 @@ async function roleAction(fn, args, msg){
     ROLES = await api.apply(null, [fn].concat(args)); store.set(ROLES_KEY, ROLES);
     if(tab !== "all" && tab !== "none" && !activeRoles().some(r => r.id === tab)) setTab("all", true);
     render(); roleManager(); if(msg) toast(msg);
+    if(RA_OPEN && SH[1] && SH[1].ov && SH[1].ov.isConnected && String(SH[1].title).includes("役職の担当")) roleAssignRender(); // 役職の担当の画面から開いたときは、下の画面も新しくする
   } catch(e){
     modal(`<p>保存できませんでした：${esc(errMsg(e))}</p><button class="btn gray" onclick="roleManager()">戻る</button>`);
   }
@@ -653,6 +655,22 @@ function setRoleActive(id, on){
   roleAction("apiUpdateRole", [id, { active: on }], on ? `「${r.name}」を使うに戻しました` : `「${r.name}」を使わないにしました`);
 }
 function moveRole(id, dir){ roleAction("apiMoveRole", [id, dir]); }
+/**
+ * 役職をすっかり削除する。アンケートで使った役職は消せないので、「使わない」をすすめる（過去のアンケートに名前を残すため）。
+ * 【理由】作り間違えた役職や、試しに作った役職を一覧から消せるようにする（ひろみんの希望）。
+ */
+function deleteRoleModal(id){
+  const r = ROLES.find(x => x.id === id) || {};
+  const used = DATA.filter(s => s.roleId === id || (s.targetRoleIds || []).includes(id)).length;
+  const kids = ROLES.filter(x => x.parentId === id);
+  if(used) return modal(`<h3 style="margin-top:0">${ic("trash")}「${esc(r.name)}」は削除できません</h3>
+    <p>${used}件のアンケートで使っています。過去のアンケートに役職名を残すため、削除の代わりに「使わないにする」にしてください。作成欄やプルダウンには出なくなります。</p>
+    <button class="btn" onclick="roleAction('apiUpdateRole', ['${id}', { active: false }], '「${esc(r.name).replace(/'/g, "")}」を使わないにしました')">使わないにする</button> <button class="btn gray" onclick="roleManager()">戻る</button>`);
+  modal(`<h3 style="margin-top:0">${ic("trash")}「${esc(r.name)}」を削除しますか</h3>
+    <p>役職の一覧から消えます。この役職の担当（全部の期）も一緒に消えます。${kids.length ? `中にある役職（${kids.map(k => esc(k.name)).join("・")}）は、まとまりの外に出ます。` : ""}</p>
+    <p class="muted">Notionの役職DBでは、1分ほどでゴミ箱に移ります（30日以内なら、Notionのゴミ箱から戻せます）。</p>
+    <button class="btn danger" onclick="roleAction('apiDeleteRole', ['${id}'], '「${esc(r.name).replace(/'/g, "")}」を削除しました')">削除する</button> <button class="btn gray" onclick="roleManager()">やめる</button>`);
+}
 /** まとまりの中に入れる役職を、チェックでまとめて選ぶ */
 function kidsRoleModal(id){
   const r = ROLES.find(x => x.id === id) || {};
