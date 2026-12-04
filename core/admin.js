@@ -71,6 +71,9 @@ const rate = s => s.total ? Math.round(s.answered / s.total * 100) : 0;
 const isClosed = s => s.status === "締め切り";
 const roleName = id => (ROLES.find(r => r.id === id) || {}).name || "";
 const activeRoles = () => ROLES.filter(r => r.active);
+/** 役職を「まとまり」ごとに並べる [{ r: 親, kids: [子] }]。まとまりは1段だけ（例：ビジホスの中にグリーターなど） */
+const roleTree = list => { const ids = new Set(list.map(r => r.id)); return list.filter(r => !r.parentId || !ids.has(r.parentId)).map(p => ({ r: p, kids: list.filter(c => c.parentId === p.id) })); };
+const roleFlat = list => roleTree(list).flatMap(g => [g.r].concat(g.kids));
 const createdOf = s => String(s.createdAt || s.deadline || "");
 function monthOf(s){
   const v = createdOf(s);
@@ -396,14 +399,15 @@ async function roleAssign(){
 function roleAssignRender(){
   const kis = [...new Set(RA.rows.map(r => r.ki).concat([RA.ki - 1, RA.ki, RA.ki + 1]))].filter(Boolean).sort((a, b) => a - b);
   const rows = RA.rows.filter(r => r.ki === RA_KI);
-  const rs = ROLES.filter(r => r.active || rows.some(x => x.roleId === r.id));
+  const rs = roleFlat(ROLES.filter(r => r.active || rows.some(x => x.roleId === r.id)));
   const nm = id => { const m = RA.members[id]; return m ? (m.active ? esc(m.name) : `<span class="muted">${esc(m.name)}（退会）</span>`) : '<span class="muted">（不明）</span>'; };
   const prev = RA.rows.filter(r => r.ki === RA_KI - 1).length;
   const body = `<div class="ra-bar"><label>期</label><select onchange="RA_KI=Number(this.value);roleAssignRender()">${kis.map(k => `<option value="${k}" ${k === RA_KI ? "selected" : ""}>${k}期${k === RA.ki ? "（今期）" : k === RA.ki + 1 ? "（次の期）" : ""}</option>`).join("")}</select>
       ${RA.dbUrl ? `<a class="ra-notion" href="${esc(RA.dbUrl)}" target="_blank" rel="noopener">${ic("link")}Notionで開く</a>` : ""}</div>
     <p class="muted">${RA_KI}期に、だれがどの役職かの一覧です。「担当を選ぶ」でメンバーを選ぶと、Notionの「役職の担当」DBにも書き込みます。役職でしぼったアンケートは、そのアンケートの期の担当で対象者が決まります。</p>
     <div class="ra-list">${rs.map(r => { const ids = rows.filter(x => x.roleId === r.id).flatMap(x => x.memberIds);
-      return `<div class="ra-row"><div class="ra-role">${esc(r.name)}<small>${ids.length}名</small></div><div class="ra-mem">${ids.length ? ids.map(id => `<span class="hw-chip">${nm(id)}</span>`).join("") : `<span class="muted">${RA_KI}期の担当がまだありません</span>`}</div><button class="mini gray ra-edit" onclick="raPick('${r.id}')">${ic("pencil")}担当を選ぶ</button></div>`; }).join("") || '<div class="empty">役職がまだありません</div>'}</div>
+      const kid = r.parentId && rs.some(p => p.id === r.parentId), grp = rs.some(c => c.parentId === r.id);
+      return `<div class="ra-row${kid ? " ra-kid" : ""}${grp ? " ra-grp" : ""}"><div class="ra-role">${kid ? '<span class="rm-l">└</span>' : ""}${esc(r.name)}<small>${ids.length}名${grp ? "（まとまり自身の担当）" : ""}</small></div><div class="ra-mem">${ids.length ? ids.map(id => `<span class="hw-chip">${nm(id)}</span>`).join("") : `<span class="muted">${RA_KI}期の担当がまだありません</span>`}</div><button class="mini gray ra-edit" onclick="raPick('${r.id}')">${ic("pencil")}担当を選ぶ</button></div>`; }).join("") || '<div class="empty">役職がまだありません</div>'}</div>
     ${prev ? `<div class="ra-copy"><p class="muted">${RA_KI - 1}期の担当をそのまま${RA_KI}期に写せます。${RA_KI}期にすでにある役職はそのままにします。写したあと、替わった人だけNotionで直してください。</p>
       <button class="btn gray" id="raCopy" onclick="roleAssignCopy(${RA_KI - 1}, ${RA_KI})">${ic("copy")}${RA_KI - 1}期の担当を${RA_KI}期に写す</button></div>` : ""}`;
   sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, body, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
@@ -454,14 +458,22 @@ function targetPickHtml(pfx, ids, enabled, ki){
     <label class="chk"><input type="radio" name="${pfx}Mode" value="all" ${on ? "" : "checked"} ${enabled ? "" : "disabled"} onchange="tgtMode('${pfx}')"> メンバー全員</label>
     <label class="chk"><input type="radio" name="${pfx}Mode" value="role" ${on ? "checked" : ""} ${enabled ? "" : "disabled"} onchange="tgtMode('${pfx}')"> 役職でしぼる</label>
     <div class="tgt-roles" id="${pfx}Roles" ${on ? "" : "hidden"}>
-      ${rs.map(r => tgtRoleHtml(r, ids, enabled, ki)).join("")}
+      ${roleTree(rs).map(g => g.kids.length ? `<div class="tgt-grp">${tgtRoleHtml(g.r, ids, enabled, ki, true)}<div class="tgt-kids">${g.kids.map(k => tgtRoleHtml(k, ids.includes(g.r.id) ? ids.concat([k.id]) : ids, enabled, ki, false, g.r.id)).join("")}</div></div>` : tgtRoleHtml(g.r, ids, enabled, ki)).join("")}
       <p class="field-note" id="${pfx}Note">だれがどの役職かは、Notionの「役職の担当」DBで期ごとにつなぎます（「設定」→「役職の担当（期ごと）」で確かめられます）。このアンケートの期（<b>${ki}期</b>）の担当で、公開したときに対象者が決まります。</p>
     </div></div>`;
 }
 const roleCount = (r, ki) => Number(((r.membersByKi || {})[ki]) || 0);
-function tgtRoleHtml(r, ids, enabled, ki){
+function tgtRoleHtml(r, ids, enabled, ki, isGrp, parentId){
   const n = roleCount(r, ki);
-  return `<label class="tgt-role${n ? "" : " none"}" data-role="${r.id}"><input type="checkbox" value="${r.id}" ${ids.includes(r.id) ? "checked" : ""} ${enabled ? "" : "disabled"}><span>${esc(r.name)}</span><small>${n ? n + "名" : ki + "期の担当なし"}</small></label>`;
+  const chg = isGrp ? ` onchange="tgtGrp(this)"` : parentId ? ` data-parent="${parentId}" onchange="tgtKid(this)"` : "";
+  return `<label class="tgt-role${n ? "" : " none"}${isGrp ? " grp" : ""}" data-role="${r.id}"><input type="checkbox" value="${r.id}" ${ids.includes(r.id) ? "checked" : ""} ${enabled ? "" : "disabled"}${chg}><span>${esc(r.name)}</span><small>${n ? n + "名" : ki + "期の担当なし"}</small></label>`;
+}
+/** まとまりにチェックを付けたら、中の役職にもまとめて付ける（外したら、まとめて外す） */
+function tgtGrp(el){ el.closest(".tgt-grp").querySelectorAll(".tgt-kids input").forEach(x => { x.checked = el.checked; }); }
+/** 中の役職を1つでも外したら、まとまりのチェックは外す（全部付けたら付ける） */
+function tgtKid(el){
+  const g = el.closest(".tgt-grp"), kids = [...g.querySelectorAll(".tgt-kids input")];
+  g.querySelector(":scope > .tgt-role input").checked = kids.every(x => x.checked);
 }
 /** 期を切り替えたら、役職の横の人数と説明を、その期のものに変える */
 function tgtSetKi(pfx, ki){
@@ -488,10 +500,12 @@ function tgtValue(pfx){
   const ids = [...document.querySelectorAll(`#${pfx}Roles input:checked`)].map(x => x.value);
   return ids.length ? ids : null;
 }
-const targetLabel = s => (s.targetRoleIds || []).length ? s.targetRoleIds.map(id => roleName(id) || "（不明な役職）").join("・") : "";
+/** 対象の役職の表示。まとまりを選んでいるときは、中の役職は書かずにまとまりの名前だけにする */
+const targetLabel = s => { const ids = s.targetRoleIds || []; if(!ids.length) return "";
+  return ids.filter(id => { const r = ROLES.find(x => x.id === id); return !(r && r.parentId && ids.includes(r.parentId)); }).map(id => roleName(id) || "（不明な役職）").join("・"); };
 function roleSelect(id, selected, onchg, allowAdd){
   return `<select id="${id}" data-prev="${esc(selected || "")}"${onchg ? ` onchange="${onchg}"` : ""}><option value="">（役職を選ばない）</option>` +
-    activeRoles().map(r => `<option value="${r.id}" ${r.id === selected ? "selected" : ""}>${esc(r.name)}</option>`).join("") +
+    roleFlat(activeRoles()).map(r => `<option value="${r.id}" ${r.id === selected ? "selected" : ""}>${r.parentId && activeRoles().some(p => p.id === r.parentId) ? "　└ " : ""}${esc(r.name)}</option>`).join("") +
     (allowAdd ? `<option value="__new">＋ 新しい役職を追加…</option>` : "") + `</select>`;
 }
 /** 作成欄の役職を選んだとき。「＋ 新しい役職を追加…」なら、元の選択に戻して追加の画面を開く */
@@ -507,6 +521,8 @@ function addRoleModal(from){
   const by = ((document.getElementById("author") || {}).value || localStorage.getItem(AUTHOR_KEY) || "").trim();
   modal(`<h3 style="margin-top:0">${ic("plus")}新しい役職を追加</h3>
     <label>役職名 <span class="req">必須</span></label><input id="nrName" placeholder="例：実行委員" maxlength="40">
+    <label>まとまり</label><select id="nrParent"><option value="">（まとまりに入れない）</option>${ROLES.filter(r => r.active && !r.parentId).map(r => `<option value="${r.id}">${esc(r.name)}の中</option>`).join("")}</select>
+    <p class="field-note">例：「ビジホス」の中に「グリーター」。まとまりを対象に選ぶと、中の役職の人がまとめて対象になります。</p>
     <label>登録する人</label><input id="nrBy" placeholder="お名前" value="${esc(by)}">
     <p class="muted">同じ名前の役職がすでにあるときは、追加せずにお知らせします。「使わない」にしている役職と同じ名前なら、その役職を「使う」に戻します。使い終わった役職は、上の歯車 →「役職の管理」で「使わない」にできます。</p>
     ${activeRoles().length ? `<p class="muted">いまある役職：${activeRoles().map(r => esc(r.name)).join("、")}</p>` : ""}
@@ -516,9 +532,10 @@ function addRoleModal(from){
 async function doAddRole(from){
   const name = document.getElementById("nrName").value.trim(), by = document.getElementById("nrBy").value.trim();
   if(!name){ toast("役職名を入れてください"); return; }
+  const pv = (document.getElementById("nrParent") || {}).value || "";
   modal(`<div class="loading">追加しています…</div>`);
   try {
-    const r = await api("apiAddRole", name, by);
+    const r = await api("apiAddRole", name, by, pv);
     ROLES = r.roles; store.set(ROLES_KEY, ROLES);
     render();
     if(from === "role"){
@@ -533,13 +550,14 @@ async function doAddRole(from){
 }
 /** 役職の管理画面：使う／使わない、名前の変更、並び順 */
 function roleManager(){
-  const rows = ROLES.map((r, i) => `<div class="rm-row${r.active ? "" : " off"}">
+  const kidsOf = id => ROLES.filter(x => x.parentId === id).length;
+  const rows = roleFlat(ROLES).map(r => { const i = ROLES.indexOf(r); const kid = r.parentId && ROLES.some(p => p.id === r.parentId); return `<div class="rm-row${r.active ? "" : " off"}${kid ? " rm-kid" : ""}${kidsOf(r.id) ? " rm-grp" : ""}">
       <div class="rm-move"><button class="mini gray" title="上へ" ${i === 0 ? "disabled" : ""} onclick="moveRole('${r.id}',-1)">${ic("up")}</button><button class="mini gray" title="下へ" ${i === ROLES.length - 1 ? "disabled" : ""} onclick="moveRole('${r.id}',1)">${ic("down")}</button></div>
-      <div class="rm-name">${esc(r.name)}${r.active ? "" : '<span class="rm-off">使わない</span>'}</div>
-      <div class="rm-acts"><button class="mini gray" onclick="renameRoleModal('${r.id}')">${ic("pencil")}名前を変える</button><button class="mini${r.active ? " gray" : ""}" onclick="setRoleActive('${r.id}', ${!r.active})">${r.active ? "使わないにする" : "使うに戻す"}</button></div>
-    </div>`).join("");
+      <div class="rm-name">${kid ? '<span class="rm-l">└</span>' : ""}${esc(r.name)}${kidsOf(r.id) ? `<span class="rm-g">まとまり・${kidsOf(r.id)}</span>` : ""}${r.active ? "" : '<span class="rm-off">使わない</span>'}</div>
+      <div class="rm-acts"><button class="mini gray" onclick="renameRoleModal('${r.id}')">${ic("pencil")}名前を変える</button>${kidsOf(r.id) ? "" : `<button class="mini gray" onclick="parentRoleModal('${r.id}')">${ic("users")}まとまり</button>`}<button class="mini${r.active ? " gray" : ""}" onclick="setRoleActive('${r.id}', ${!r.active})">${r.active ? "使わないにする" : "使うに戻す"}</button></div>
+    </div>`; }).join("");
   modal(`<h3 style="margin-top:0">${ic("users")}役職の管理</h3>
-    <p class="muted">「使わない」にした役職は、作成欄と「表示する役職」に出なくなります。過去のアンケートには役職名が残り、「使うに戻す」でいつでも戻せます。上下の矢印で、プルダウンに並ぶ順番を変えられます。</p>
+    <p class="muted">「まとまり」で、役職を別の役職の中に入れられます（例：「ビジホス」の中に「グリーター」）。アンケートの対象にまとまりを選ぶと、中の役職の人がまとめて対象になります。「使わない」にした役職は、作成欄と「表示する役職」に出なくなります。過去のアンケートには役職名が残り、「使うに戻す」でいつでも戻せます。上下の矢印で、プルダウンに並ぶ順番を変えられます。</p>
     <div class="rm-list">${rows || '<div class="empty">役職はまだありません</div>'}</div>
     <button class="btn" onclick="addRoleModal('manage')">${ic("plus")}新しい役職を追加</button> <button class="btn gray" onclick="closeModal()">閉じる</button>`);
 }
@@ -558,6 +576,16 @@ function setRoleActive(id, on){
   roleAction("apiUpdateRole", [id, { active: on }], on ? `「${r.name}」を使うに戻しました` : `「${r.name}」を使わないにしました`);
 }
 function moveRole(id, dir){ roleAction("apiMoveRole", [id, dir]); }
+/** まとまり（どの役職の中に入れるか）を選ぶ */
+function parentRoleModal(id){
+  const r = ROLES.find(x => x.id === id) || {};
+  const opts = ROLES.filter(x => x.id !== id && x.active && !x.parentId);
+  modal(`<h3 style="margin-top:0">${ic("users")}「${esc(r.name)}」のまとまり</h3>
+    <label>どのまとまりの中に入れますか</label>
+    <select id="prSel"><option value="">（まとまりに入れない）</option>${opts.map(x => `<option value="${x.id}" ${x.id === r.parentId ? "selected" : ""}>${esc(x.name)}の中</option>`).join("")}</select>
+    <p class="muted">例：「ビジホス」の中に「グリーター」。まとまりは1段だけです（まとまりの中の役職を、さらにまとまりにはできません）。まとまりにする役職がないときは、先に「新しい役職を追加」で作ってください。</p>
+    <button class="btn" onclick="roleAction('apiUpdateRole', ['${id}', { parentId: document.getElementById('prSel').value }], 'まとまりを変えました')">保存する</button> <button class="btn gray" onclick="roleManager()">戻る</button>`);
+}
 function renameRoleModal(id){
   const r = ROLES.find(x => x.id === id) || {};
   modal(`<h3 style="margin-top:0">${ic("pencil")}役職の名前を変える</h3>

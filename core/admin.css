@@ -301,3 +301,13 @@
 .ra-opt:has(input:checked){border-color:var(--red);background:#fdf2f1}
 .ra-gap{margin:0}
 @media(max-width:600px){.ra-row{align-items:stretch}.ra-edit{align-self:flex-start}}
+/* 役職のまとまり */
+.rm-kid{margin-left:28px}
+.rm-l{color:#bbb;margin-right:6px;font-weight:normal}
+.rm-g{display:inline-block;font-size:11px;font-weight:normal;color:#9065b0;border:1px solid #9065b0;border-radius:8px;padding:0 6px;margin-left:6px}
+.tgt-grp{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border:1px dashed #e0d5ea;border-radius:10px;background:#fbf9fd}
+.tgt-role.grp{font-weight:bold}
+.tgt-kids{display:flex;flex-wrap:wrap;gap:6px;padding-left:10px;border-left:2px solid #e0d5ea}
+.ra-kid{margin-left:28px}
+.ra-grp{background:#fbf9fd}
+.rm-row{grid-template-columns:auto minmax(150px,1fr) auto}.rm-acts{flex-wrap:wrap;justify-content:flex-end}.rm-kid .rm-acts .mini{padding-left:8px;padding-right:8px}
