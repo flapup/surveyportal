@@ -27,6 +27,17 @@
 .fp-foot{flex:none;padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #eee;display:flex;justify-content:flex-end}
 .fp-foot .btn{margin:0}
 body.fp-open{overflow:hidden}
+/* 左はしのつまみ（幅を変える・右へ動かして閉じる） */
+.fp-edge{position:absolute;left:-9px;top:0;bottom:0;width:18px;cursor:col-resize;touch-action:none;z-index:2;display:flex;align-items:center;justify-content:center}
+.fp-edge span{width:8px;height:56px;border-radius:3px;background:#fff;border:1px solid #d3d1cb;box-shadow:0 1px 4px rgba(0,0,0,.12);transition:background-color .15s,border-color .15s}
+.fp-edge:hover span,.fp-drag .fp-edge span{background:var(--focus);border-color:var(--focus)}
+.fp-head,.fp-note,.fp-foot{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.fp-head button,.fp-head a,.fp-foot .btn{cursor:pointer}
+.fp-drag,.fp-drag .fp{transition:none !important}
+.fp-drag .fp-body iframe{pointer-events:none}
+.fp-drag .fp-head,.fp-drag .fp-note,.fp-drag .fp-foot{cursor:grabbing}
+body:has(.fp-drag){user-select:none;-webkit-user-select:none}
+@media (max-width:699px){ .fp-edge{display:none} }
 @media (prefers-reduced-motion: reduce){ .fp,.fp-ov{transition:none} }
 
 /* 押すと回答が出るカード */

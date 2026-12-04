@@ -321,7 +321,8 @@ function openFormWin(url, title, mode){
   const wrap = document.createElement("div");
   wrap.id = "formPanel"; wrap.className = "fp-ov";
   wrap.innerHTML = `<div class="fp" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-      <div class="fp-head">
+      <div class="fp-edge" title="左右に動かすと幅を変えられます。右へ大きく動かすと閉じます" aria-hidden="true"><span></span></div>
+      <div class="fp-head" title="右へ動かすと閉じます">
         <button type="button" class="sh-btn" aria-label="閉じて一覧に戻る" onclick="finishForm()">${ic("back")}</button>
         <div class="fp-title"><small>${mode === "edit" ? "回答を修正中" : "回答中"}</small>${esc(title)}</div>
         <a class="sh-btn" href="${esc(url)}" target="_blank" rel="noopener" aria-label="別のタブで開く" title="別のタブで開く">${ic("link")}</a>
@@ -330,8 +331,10 @@ function openFormWin(url, title, mode){
       <div class="fp-body"><div class="loading">フォームを読み込み中…</div><iframe src="${esc(embedUrl(url))}" title="${esc(title)}" onload="this.previousElementSibling && this.previousElementSibling.remove()"></iframe></div>
       <div class="fp-foot"><button class="btn" onclick="finishForm()">回答を終えて戻る</button></div>
     </div>`;
-  wrap.addEventListener("click", e => { if(e.target === wrap) finishForm(); });
+  wrap.addEventListener("click", e => { if(e.target === wrap && !fpDrag.moved) finishForm(); });
+  const w = fpSavedWidth(); if(w) wrap.firstElementChild.style.width = w + "px";
   document.body.appendChild(wrap);
+  fpBindDrag(wrap);
   document.body.classList.add("fp-open");
   requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add("in")));
 }
@@ -340,6 +343,7 @@ function closeFormPanel(now){
   const w = document.getElementById("formPanel"); if(!w) return false;
   w.id = ""; document.body.classList.remove("fp-open");
   if(now || matchMedia("(prefers-reduced-motion: reduce)").matches){ w.remove(); return true; }
+  const p = w.firstElementChild; if(p){ p.style.transition = ""; p.style.transform = ""; } w.style.background = ""; w.classList.remove("fp-drag");
   w.classList.remove("in"); setTimeout(() => w.remove(), 300);
   return true;
 }
@@ -350,6 +354,56 @@ function finishForm(){
   setTimeout(load, 60000);  // 反映に時間がかかったときのために、1分後にもう一度最新にする
 }
 document.addEventListener("keydown", e => { if(e.key === "Escape" && document.getElementById("formPanel")) finishForm(); });
+// ----- 回答パネルの幅を変える・右へ動かして閉じる -----
+// 左はしのつまみを左右に動かすと幅が変わり、次に開いたときも同じ幅で出す。
+// つまみや上の帯をつかんで右へ大きく動かす（またはさっと払う）と、パネルが右へ戻って閉じる。
+// フォームの中（iframe）はGoogleの画面なのでつかめない。そのため、つかめるのは左はし・上の帯・説明の行・下の帯にしている。
+const FP_KEY = "spFormPanelWidth", FP_MIN = 380;
+const fpDrag = { moved: false };
+function fpSavedWidth(){
+  if(innerWidth < 700) return 0;
+  let w = 0; try { w = parseInt(localStorage.getItem(FP_KEY), 10) || 0; } catch(e){}
+  return w ? Math.max(FP_MIN, Math.min(w, innerWidth - 120)) : 0;
+}
+function fpBindDrag(wrap){
+  const panel = wrap.firstElementChild;
+  const start = (e, mode) => {
+    if(e.button > 0) return;
+    if(mode === "move" && e.target.closest("button, a")) return;
+    e.preventDefault();
+    const w0 = panel.getBoundingClientRect().width, x0 = e.clientX, t0 = Date.now();
+    let off = 0, w = w0, lastX = x0, lastT = t0, vx = 0;
+    fpDrag.moved = false;
+    wrap.classList.add("fp-drag");
+    const mv = ev => {
+      const dx = ev.clientX - x0; if(Math.abs(dx) > 4) fpDrag.moved = true;
+      const now = Date.now(); if(now > lastT){ vx = (ev.clientX - lastX) / (now - lastT); lastX = ev.clientX; lastT = now; }
+      if(mode === "edge" && innerWidth >= 700){
+        const want = innerWidth - ev.clientX;                     // つまみの位置から幅を決める
+        w = Math.max(FP_MIN, Math.min(want, innerWidth - 120));
+        off = Math.max(0, FP_MIN - want);                          // 最小より細くしようとしたら、閉じる方向に動かす
+        panel.style.width = w + "px";
+      } else off = Math.max(0, dx);
+      panel.style.transform = off ? `translateX(${off}px)` : "translateX(0)";
+      wrap.style.background = `rgba(0,0,0,${(.35 * Math.max(0, 1 - off / panel.offsetWidth)).toFixed(3)})`;
+    };
+    const up = () => {
+      removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+      wrap.classList.remove("fp-drag");
+      const pw = panel.offsetWidth;
+      if(off > pw * .3 || (off > 40 && vx > .6)){ finishForm(); }
+      else {
+        panel.style.transform = ""; wrap.style.background = "";
+        if(mode === "edge" && innerWidth >= 700 && Math.abs(w - w0) > 2){ try { localStorage.setItem(FP_KEY, String(Math.round(w))); } catch(e){} }
+      }
+      setTimeout(() => { fpDrag.moved = false; }, 0);
+    };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  };
+  panel.querySelector(".fp-edge").addEventListener("pointerdown", e => start(e, "edge"));
+  panel.querySelectorAll(".fp-head, .fp-note, .fp-foot").forEach(el => el.addEventListener("pointerdown", e => start(e, "move")));
+}
+
 // 画面の左はしからの右スワイプでも閉じる（共通ルール）
 (function(){
   let x0 = 0, y0 = 0, on = false;
