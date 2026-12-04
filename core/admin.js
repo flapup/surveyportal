@@ -516,8 +516,8 @@ function renderList(){
 ${createFormHtml(true)}</div></details></div>`}
     ${isOn("dash") ? `<div class="panel fold dashfold"><details ${showDash || pc ? "open" : ""} ontoggle="showDash=this.open;store.set(DASH_KEY,this.open)"><summary><span class="sl">${ic("chart")}メンバー回答状況${tab === "all" ? "" : `<span class="cnt">（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}）</span>`}</span></summary><div class="in">
       <div class="dash" style="margin-bottom:0">
-        <div class="tile"><div class="lb">${ic("inbox")}受付中のアンケート</div><div class="num">${curOpen.length}<small>件</small></div><div class="sub">今期（${CUR_KI}期）の締め切り済み ${curClosedN}件</div></div>
-        <div class="tile"><div class="lb">${ic("clock")}未回答者がいるアンケート</div><div class="num">${notAll}<small>件</small></div><div class="sub">受付中 ${curOpen.length}件のうち</div></div>
+        <div class="tile tap" role="button" tabindex="0" onclick="openTileList('open')" onkeydown="if(event.key==='Enter')openTileList('open')"><div class="lb">${ic("inbox")}受付中のアンケート<span class="tile-go">一覧を見る${ic("forward")}</span></div><div class="num">${curOpen.length}<small>件</small></div><div class="sub">今期（${CUR_KI}期）の締め切り済み ${curClosedN}件</div></div>
+        <div class="tile tap" role="button" tabindex="0" onclick="openTileList('notall')" onkeydown="if(event.key==='Enter')openTileList('notall')"><div class="lb">${ic("clock")}未回答者がいるアンケート<span class="tile-go">一覧を見る${ic("forward")}</span></div><div class="num">${notAll}<small>件</small></div><div class="sub">受付中 ${curOpen.length}件のうち</div></div>
       </div>
     </div></details></div>` : ""}
     ${isOn("open") ? `<div class="panel fold"><details ${showOpenList || pc ? "open" : ""} ontoggle="showOpenList=this.open;store.set(OPENLIST_KEY,this.open)"><summary><span class="sl">${ic("inbox")}受付中・公開待ちのアンケート<span class="cnt">（${kiName}・${list.filter(s => !isClosed(s)).length}件）</span></span></summary><div class="in">
@@ -559,6 +559,7 @@ function actsHtml(s){
 /** カードを押したら回答一覧を開く（中のボタンを押したときは、そのボタンの動きだけ） */
 function cardOpen(ev, id){
   if(ev.target.closest("button, a, input, select, label")) return;
+  TILE_BACK = ev.target.closest(".tile-pop") ? TILE_KIND : null; // 一覧のポップアップから開いたら、閉じたときにその一覧へ戻る
   const s = find(id); if(!s) return;
   if(s.status === "生成中"){ toast("フォームを作成中です。少し待ってから上の帯を押してください"); return; }
   if(s.status === "エラー"){ toast("作成に失敗したアンケートです。メニューから削除して作り直してください"); return; }
@@ -936,7 +937,7 @@ async function openDetail(id, fresh){
   const s = find(id);
   const keepScroll = DETAIL === id ? (document.querySelector("#sheet1 .sh-body") || {}).scrollTop : 0;
   DETAIL = id; SUM = null;
-  const close = () => { DETAIL = null; SUM = null; };
+  const close = () => { DETAIL = null; SUM = null; if(TILE_BACK){ const k = TILE_BACK; TILE_BACK = null; setTimeout(() => openTileList(k), 280); } };
   sheetOpen(1, esc(s ? s.title : "回答一覧"), `<div class="loading sh-loading">集計中…</div>`, "", close, `openActMenu(event,'${id}')`);
   try {
     const r = await api("apiSummary", id, !!fresh);
@@ -1473,4 +1474,18 @@ function hwAddGroup(){
   HW.groups.push({ han: nm, ids: [], leader: "" }); hwKeep(); hwRender(); toast(`${nm}班を足しました。名前をタップして移してください`);
 }
 function hwDelGroup(i){ HW.groups.splice(i, 1); hwKeep(); hwRender(); }
+// ----- 回答状況のタイルを押したら、そのアンケートの一覧をポップアップで出す -----
+// 一覧のカードを押すと回答一覧に切り替わり、それを閉じると元の一覧のポップアップに戻る。
+let TILE_KIND = null, TILE_BACK = null;
+function openTileList(kind){
+  TILE_KIND = kind;
+  const open = DATA.filter(s => inTab(s) && s.status === "受付中");
+  const rows = (kind === "notall" ? open.filter(s => s.total > 0 && s.answered < s.total) : open)
+    .slice().sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
+  const title = kind === "notall" ? `${ic("clock")}未回答者がいるアンケート` : `${ic("inbox")}受付中のアンケート`;
+  const note = kind === "notall" ? "まだ全員が答えていない受付中のアンケートです。締め切りが近い順に並んでいます。" : "いま回答を受け付けているアンケートです。締め切りが近い順に並んでいます。";
+  const body = `<div class="tile-pop"><p class="muted" style="margin-top:0">${note}${tab === "all" ? "" : `（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}のみ）`}　カードを押すと回答一覧を開きます。</p>
+    ${rows.length ? `<div class="list">${rows.map(rowHtml).join("")}</div>` : `<div class="empty">${kind === "notall" ? "未回答者がいるアンケートはありません" : "受付中のアンケートはありません"}</div>`}</div>`;
+  sheetOpen(1, `${title}<span class="cnt">（${rows.length}件）</span>`, body, "", () => { TILE_KIND = null; });
+}
 load();

@@ -179,3 +179,12 @@
 .hw-info[open] summary b::after{content:"　閉じる"}
 .hw-pend{color:#d9730d}
 .hw-pend .ic{margin-right:4px}
+
+/* 回答状況のタイル（押すと一覧のポップアップ） */
+.tile.tap{cursor:pointer;transition:box-shadow .15s,transform .15s}
+.tile.tap:hover{box-shadow:0 3px 12px rgba(0,0,0,.18);transform:translateY(-1px)}
+.tile.tap:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tile .lb{display:flex;align-items:center;gap:6px}
+.tile-go{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:normal;color:#787774}
+.tile-go .ic{width:14px;height:14px}
+.tile.tap:hover .tile-go{color:var(--red)}
