@@ -23,29 +23,91 @@ async function renderPick(){
   try {
     const ms = await call("apiMembers");
     store.set(MEMBERS_KEY, ms);
-    if(document.getElementById("who") && document.getElementById("who").value) return; // 選んでいる途中なら差し替えない
+    const q = document.getElementById("whoQ");
+    if(q && q.value){ window._members = ms; return; } // 入力している途中なら画面は差し替えない（候補だけ新しくする）
     showPick(ms);
   } catch(e) { if(!cached) app.innerHTML = `<div class="empty">読み込みに失敗しました：${esc(errMsg(e))}<br><br><button class="btn" onclick="renderPick()">もう一度読み込む</button></div>`; }
 }
-/** 名前を選ぶプルダウンを出す */
+/** 名前を入れると候補が出る欄を出す（ひらがな・カタカナ・漢字のどれで入れても探せる） */
+let PICKED = null;
 function showPick(ms){
   const app = document.getElementById("app");
-  let sel = '<select id="who"><option value="">お名前を選んでください</option>';
-  ROWS.forEach(([label, chars]) => {
-    const g = ms.filter(m => chars.includes((m.kana || "")[0]));
-    if(g.length) sel += `<optgroup label="${label}行">` + g.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("") + "</optgroup>";
-  });
-  const rest = ms.filter(m => !ROWS.some(([, chars]) => chars.includes((m.kana || "")[0])));
-  if(rest.length) sel += `<optgroup label="その他">` + rest.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("") + "</optgroup>";
-  sel += "</select>";
-  app.innerHTML = `<div class="hello">ようこそ<small>はじめに、お名前を選んでください。次回からは自動で表示されます。</small></div>
-    <div class="panel">${sel}<button class="btn" id="pickBtn" onclick="pickMe()">決定</button></div>`;
-  window._members = ms;
+  window._members = ms; PICKED = null;
+  app.innerHTML = `<div class="hello">ようこそ<small>はじめに、お名前を入れて、出てきた候補から選んでください。次回からは自動で表示されます。</small></div>
+    <div class="panel pick">
+      <label for="whoQ">お名前</label>
+      <div class="combo">
+        <input id="whoQ" type="text" placeholder="例：やまだ・山田" autocomplete="off" autocapitalize="off" spellcheck="false"
+          role="combobox" aria-expanded="false" aria-controls="whoList" aria-autocomplete="list"
+          oninput="whoInput()" onkeydown="whoKey(event)" onfocus="whoInput()">
+        <ul id="whoList" class="sugg" role="listbox" hidden></ul>
+      </div>
+      <p id="whoMsg" class="muted pick-msg">名字の読みの最初の1〜2文字を入れると候補が出ます</p>
+      <button class="btn" id="pickBtn" onclick="pickMe()" disabled>決定</button>
+    </div>`;
 }
+/** 探しやすいように文字をそろえる（全角・半角、カタカナ→ひらがな、空白を除く） */
+function normName(t){
+  return String(t || "").normalize("NFKC").toLowerCase().replace(/[\s\u3000]/g, "")
+    .replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+}
+let WHO_HL = -1, WHO_HITS = [];
+function whoInput(){
+  const q = normName(document.getElementById("whoQ").value);
+  const list = document.getElementById("whoList"), msg = document.getElementById("whoMsg");
+  const ms = window._members || [];
+  // 入力が選んだ名前から変わったら、選び直してもらう
+  if(PICKED && document.getElementById("whoQ").value !== PICKED.name) setPicked(null);
+  if(!q){ list.hidden = true; WHO_HITS = []; msg.textContent = "名字の読みの最初の1〜2文字を入れると候補が出ます"; return; }
+  const score = m => {
+    const n = normName(m.name), k = normName(m.kana);
+    if(k.startsWith(q) || n.startsWith(q)) return 0;
+    if(k.includes(q) || n.includes(q)) return 1;
+    return -1;
+  };
+  WHO_HITS = ms.map(m => ({ m: m, sc: score(m) })).filter(x => x.sc >= 0)
+    .sort((a, b) => a.sc - b.sc || String(a.m.kana || a.m.name).localeCompare(String(b.m.kana || b.m.name), "ja"))
+    .slice(0, 8).map(x => x.m);
+  WHO_HL = WHO_HITS.length === 1 ? 0 : -1;
+  if(!WHO_HITS.length){
+    list.hidden = true; msg.textContent = "見つかりません。ひらがなで名字の読みを入れてみてください";
+    return;
+  }
+  msg.textContent = PICKED ? "" : "候補から自分の名前を選んでください";
+  list.innerHTML = WHO_HITS.map((m, i) => `<li role="option" id="who_${i}" class="${i === WHO_HL ? "hl" : ""}" onmousedown="event.preventDefault()" onclick="whoChoose(${i})">${esc(m.name)}${m.kana ? `<small>${esc(m.kana)}</small>` : ""}</li>`).join("");
+  list.hidden = false;
+  document.getElementById("whoQ").setAttribute("aria-expanded", "true");
+}
+function whoKey(e){
+  const list = document.getElementById("whoList");
+  if(e.key === "ArrowDown" || e.key === "ArrowUp"){
+    if(list.hidden || !WHO_HITS.length) return;
+    e.preventDefault();
+    WHO_HL = (WHO_HL + (e.key === "ArrowDown" ? 1 : -1) + WHO_HITS.length) % WHO_HITS.length;
+    [...list.children].forEach((li, i) => li.classList.toggle("hl", i === WHO_HL));
+  } else if(e.key === "Enter"){
+    e.preventDefault();
+    if(!list.hidden && WHO_HL >= 0) whoChoose(WHO_HL);
+    else if(PICKED) pickMe();
+  } else if(e.key === "Escape"){ list.hidden = true; }
+}
+function whoChoose(i){
+  const m = WHO_HITS[i]; if(!m) return;
+  document.getElementById("whoQ").value = m.name;
+  setPicked(m);
+  const list = document.getElementById("whoList"); list.hidden = true;
+  document.getElementById("whoQ").setAttribute("aria-expanded", "false");
+}
+function setPicked(m){
+  PICKED = m;
+  const b = document.getElementById("pickBtn"), msg = document.getElementById("whoMsg");
+  if(b) b.disabled = !m;
+  if(msg && m) msg.textContent = `「${m.name}」さんで決定します`;
+}
+document.addEventListener("click", e => { const l = document.getElementById("whoList"); if(l && !e.target.closest(".combo")) l.hidden = true; });
 function pickMe(){
-  const id = document.getElementById("who").value;
-  if(!id){ toast("お名前を選んでください"); return; }
-  const m = window._members.find(x => x.id === id);
+  const m = PICKED;
+  if(!m){ toast("お名前を入れて、候補から選んでください"); return; }
   store.set(ME_KEY, { id: m.id, name: m.name });
   btnBusy(document.getElementById("pickBtn"), "読み込み中…");
   DATA = [];

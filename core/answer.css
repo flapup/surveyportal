@@ -1,3 +1,13 @@
 .role{display:inline-block;font-size:11px;color:#7048b6;border:1px solid #7048b6;border-radius:8px;padding:0 6px;margin-right:4px;line-height:1.6}
 .secret-note{display:block;font-size:12px;color:#c53030;margin-top:2px}
 @media(min-width:601px){.panel.past .li.c .acts{min-width:100px}}
+
+/* 名前を入れると候補が出る欄 */
+.pick label{display:block;font-weight:bold;margin:0 0 6px}
+.combo{position:relative}
+.combo input{width:100%;box-sizing:border-box}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;list-style:none;margin:0;padding:6px 0;background:#fff;border:1px solid #e3e2e0;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);max-height:320px;overflow:auto}
+.sugg li{padding:12px 14px;cursor:pointer;display:flex;align-items:baseline;gap:10px;font-size:16px}
+.sugg li small{color:#787774;font-size:12px}
+.sugg li:hover,.sugg li.hl{background:#f1f1ef}
+.pick-msg{margin:8px 0 12px;min-height:1.4em}
