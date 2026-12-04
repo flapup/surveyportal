@@ -315,10 +315,11 @@ function restoreInputs(v){
 /** 新しいアンケートの作成欄。withBtn＝欄の中に「作成する」を置く（スマホ）。PCのポップアップでは下の帯に置く */
 function createFormHtml(withBtn){
   return `
+      <div class="form-meter">${openMeterHtml()}</div>
       <div class="form-grid">
         <div><label>タイトル <span class="req">必須</span></label><input id="ttl" placeholder="例：11月 定例会の満足度アンケート" oninput="checkReady()"></div>
-        <div><label>締め切り <span class="req">必須</span></label><input id="dl" type="date" min="${todayStr()}" onchange="checkReady()" oninput="checkReady()"></div>
         <div><label class="lb-row"><span>公開日時</span><a href="#" class="pubclr" onclick="clearPub();return false;">空にする</a></label><input id="pub" type="datetime-local" onfocus="fillPubNow()" onclick="fillPubNow()" onchange="checkReady()" oninput="checkReady()"><small class="field-note">空ならすぐ公開します</small></div>
+        <div><label>締め切り <span class="req">必須</span></label><input id="dl" type="date" min="${todayStr()}" onchange="checkReady()" oninput="checkReady()"></div>
       </div>
       <div class="form-grid">
         <div><label>役職（どの役職が出すアンケートか）${ROLES.length ? ' <span class="req">必須</span>' : ""}</label>${roleSelect("role", tab !== "all" && tab !== "none" ? tab : "", "onRoleChange(this)", true)}</div>
@@ -790,7 +791,7 @@ ${createFormHtml(true)}</div></details></div>`}
         <div class="tile tap" role="button" tabindex="0" onclick="openTileList('open')" onkeydown="if(event.key==='Enter')openTileList('open')"><div class="lb">${ic("inbox")}受付中<span class="tile-go">一覧を見る${ic("forward")}</span></div><div class="num">${curOpen.length}<small>件</small></div><div class="sub">今期（${CUR_KI}期）の締め切り済み ${curClosedN}件</div></div>
         <div class="tile tap" role="button" tabindex="0" onclick="openTileList('notall')" onkeydown="if(event.key==='Enter')openTileList('notall')"><div class="lb">${ic("clock")}未回答者あり<span class="tile-go">一覧を見る${ic("forward")}</span></div><div class="num">${notAll}<small>件</small></div><div class="sub">受付中 ${curOpen.length}件のうち</div></div>
       </div>
-      ${openMeterHtml()}
+      <div class="form-meter">${openMeterHtml()}</div>
     </div></details></div>` : ""}
     ${isOn("open") ? `<div class="panel fold"><details ${showOpenList || pc ? "open" : ""} ontoggle="showOpenList=this.open;store.set(OPENLIST_KEY,this.open)"><summary><span class="sl">${ic("inbox")}受付中・公開待ちのアンケート<span class="cnt">（${kiName}・${list.filter(s => !isClosed(s)).length}件）</span></span></summary><div class="in">
 ${toolHtml("open")}
