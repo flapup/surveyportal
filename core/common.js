@@ -74,6 +74,7 @@ const ICONS = {
  "expand": "<path d=\"M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7\"/>",
  "shrink": "<path d=\"M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7\"/>",
  "back": "<path d=\"M15 18l-6-6 6-6\"/>",
+ "forward": "<path d=\"M9 18l6-6-6-6\"/>",
  "send": "<path d=\"M22 2 11 13\"/><path d=\"M22 2 15 22l-4-9-9-4 20-7z\"/>",
  "menu": "<path d=\"M4 6h16M4 12h16M4 18h16\"/>",
 };

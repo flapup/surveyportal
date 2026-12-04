@@ -323,11 +323,11 @@ function openFormWin(url, title, mode){
   wrap.innerHTML = `<div class="fp" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="fp-edge" title="左右に動かすと幅を変えられます。右へ大きく動かすと閉じます" aria-hidden="true"><span></span></div>
       <div class="fp-head" title="右へ動かすと閉じます">
-        <button type="button" class="sh-btn" aria-label="閉じて一覧に戻る" onclick="finishForm()">${ic("back")}</button>
+        <button type="button" class="sh-btn" aria-label="閉じて一覧に戻る" onclick="finishForm()">${ic("forward")}</button>
         <div class="fp-title"><small>${mode === "edit" ? "回答を修正中" : "回答中"}</small>${esc(title)}</div>
         <a class="sh-btn" href="${esc(url)}" target="_blank" rel="noopener" aria-label="別のタブで開く" title="別のタブで開く">${ic("link")}</a>
       </div>
-      <div class="fp-note">フォームに答えて「送信」を押したら、左上の矢印か下の「回答を終えて戻る」で一覧に戻ってください。</div>
+      <div class="fp-note">フォームに答えて「送信」を押したら、左上の「＞」か下の「回答を終えて戻る」で一覧に戻ってください。</div>
       <div class="fp-body"><div class="loading">フォームを読み込み中…</div><iframe src="${esc(embedUrl(url))}" title="${esc(title)}" onload="this.previousElementSibling && this.previousElementSibling.remove()"></iframe></div>
       <div class="fp-foot"><button class="btn" onclick="finishForm()">回答を終えて戻る</button></div>
     </div>`;
