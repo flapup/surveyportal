@@ -27,6 +27,37 @@ let tab = store.get(TAB_KEY) || "all";
 let view = null;
 let showClosed = false;
 const CREATE_KEY = "surveyCreateOpen";
+const SEC_KEY = "surveySec";
+let sec = store.get(SEC_KEY) || "dash"; // PCの左のメニューで選んでいる画面（dash・open・closed）
+const PC_MQ = matchMedia("(min-width:1000px)");
+const isPC = () => PC_MQ.matches;
+PC_MQ.addEventListener("change", () => { if(!view && DATA) { closeActMenu(); render(); } });
+function setSec(k){ sec = k; store.set(SEC_KEY, k); render(); window.scrollTo(0, 0); }
+/** PCの左のメニューの下：表示する期・役職 */
+function sideFiltersHtml(){
+  const kis = {};
+  DATA.forEach(s => { kis[kiOf(s)] = true; });
+  kis[CUR_KI] = true;
+  const list = Object.keys(kis).map(Number).sort((a, b) => b - a);
+  return `<label>表示する期</label><select onchange="setKiView(this.value)">
+      ${list.map(k => `<option value="${k}" ${kiView === k ? "selected" : ""}>${k}期${k === CUR_KI ? "（今期）" : ""}</option>`).join("")}
+      <option value="all" ${kiView === "all" ? "selected" : ""}>すべての期</option></select>
+    ${ROLES.length ? `<label>表示する役職</label>${tabsHtml().replace(/^<label[^>]*>[^<]*<\/label>/, "")}` : ""}`;
+}
+/** PC：新しいアンケートの作成をポップアップで開く（共通ルール：新規作成はポップアップ） */
+function openCreate(){
+  closeActMenu();
+  sheetOpen(1, `${ic("plus")}新しいアンケートを作る`, createFormHtml(false),
+    `<button class="btn" id="createBtn" onclick="createSurvey()" disabled>作成する</button>`);
+  checkReady();
+  setTimeout(() => { const el = document.getElementById("ttl"); if(el) el.focus(); }, 80);
+}
+/** PCは上の帯の右に「設定」を置く（FLAPUP Boardと同じ位置） */
+(function(){
+  const h = document.querySelector("header");
+  if(h && !h.querySelector(".hdr-set")) h.insertAdjacentHTML("beforeend",
+    `<button type="button" class="hdr-set" onclick="openSettingsMenu(event)" title="設定">${ic("gear")}<span>設定</span></button>`);
+})();
 const OPENLIST_KEY = "surveyOpenListOpen";
 let showOpenList = store.get(OPENLIST_KEY) !== false; // 「受付中・公開待ち」を開いているか（最初は開いておく）
 const DASH_KEY = "surveyDashOpen";
@@ -278,6 +309,34 @@ function keepInputs(){
 function restoreInputs(v){
   Object.keys(v).forEach(k => { const el = document.getElementById(k); if(el && v[k] !== undefined && v[k] !== "") el.value = v[k]; });
 }
+/** 新しいアンケートの作成欄。withBtn＝欄の中に「作成する」を置く（スマホ）。PCのポップアップでは下の帯に置く */
+function createFormHtml(withBtn){
+  return `
+      <div class="form-grid">
+        <div><label>タイトル <span class="req">必須</span></label><input id="ttl" placeholder="例：11月 定例会の満足度アンケート" oninput="checkReady()"></div>
+        <div><label>締め切り <span class="req">必須</span></label><input id="dl" type="date" min="${todayStr()}" onchange="checkReady()" oninput="checkReady()"></div>
+        <div><label>公開日時（空ならすぐ公開）<a href="#" class="pubclr" onclick="clearPub();return false;">空にする</a></label><input id="pub" type="datetime-local" onfocus="fillPubNow()" onclick="fillPubNow()" onchange="checkReady()" oninput="checkReady()"></div>
+      </div>
+      <div class="form-grid">
+        <div><label>役職（どの役職が出すアンケートか）${ROLES.length ? ' <span class="req">必須</span>' : ""}</label>${roleSelect("role", tab !== "all" && tab !== "none" ? tab : "", "onRoleChange(this)", true)}</div>
+        <div><label>回答の単位 <span class="req">必須</span></label><select id="unit" onchange="checkReady()"><option value="">…</option><option value="人ごと">人ごと（1人1回答）</option><option value="班ごと">班ごと（1班1回答）</option></select></div>
+      </div>
+      <div class="form-grid">
+        <div><label>作成者 <span class="req">必須</span></label><input id="author" placeholder="お名前" value="${esc(localStorage.getItem(AUTHOR_KEY) || "")}" oninput="checkReady()"></div>
+      </div>
+      <div class="form-grid">
+        <div class="inl"><span class="inl-lb">リスト外の回答</span><label class="chk"><input type="checkbox" id="guest"> 名簿にない人も回答できるようにする</label></div>
+      </div>
+      <div class="form-grid">
+        <div class="inl"><span class="inl-lb">${ic("lock")}回答の表示</span><label class="chk"><input type="checkbox" id="secret"> 回答を非表示にする（管理者だけ確認可能）</label></div>
+      </div>
+      <div class="form-grid">
+        <div class="inl inl-sel"><span class="inl-lb">期</span>${kiSelect("kiSel", CUR_KI)}</div>
+      </div>
+      <p id="needMsg" class="need">必要事項をすべて入力してください</p>
+      ${withBtn ? `<button class="btn" id="createBtn" onclick="createSurvey()" disabled>作成する</button>` : ""}
+      <p class="muted">作成すると、名前のプルダウン入りのGoogleフォームができます。完了の画面に出るリンクから、聞きたい質問を足してください。公開日時を入れた場合は、その時刻まで「公開待ち」になります（最大15分遅れます）。期は今期が最初から入っています。次の期のアンケートを先に作るときは切り替えてください。</p>`;
+}
 function render(){
   if(view) return; // 初期設定の画面を出しているあいだは一覧を描かない
   const kept = keepInputs();
@@ -439,45 +498,36 @@ function renderList(){
   const o = (v, t, c) => `<option value="${v}" ${c === v ? "selected" : ""}>${t}</option>`;
   const tabName = tab === "all" ? "" : tab === "none" ? "役職が未設定の" : roleName(tab) + "の";
   const kiName = kiView === "all" ? "すべての期" : kiView + "期";
-  document.getElementById("app").innerHTML = `<div class="hello">${esc(SP.adminTitle)}<small>対象者は公開した時点で「在籍中」のメンバーに固定されます。${updating ? '　<span class="muted">最新の情報を確認中…</span>' : ""}</small></div>
-    ${kiBarHtml()}
-    <div class="panel fold"><details ${showCreate ? "open" : ""} ontoggle="showCreate=this.open;store.set(CREATE_KEY,this.open)"><summary><span class="sl">${ic("plus")}新しいアンケートを作る</span></summary><div class="in">
-      <div class="form-grid">
-        <div><label>タイトル <span class="req">必須</span></label><input id="ttl" placeholder="例：11月 定例会の満足度アンケート" oninput="checkReady()"></div>
-        <div><label>締め切り <span class="req">必須</span></label><input id="dl" type="date" min="${todayStr()}" onchange="checkReady()" oninput="checkReady()"></div>
-        <div><label>公開日時（空ならすぐ公開）<a href="#" class="pubclr" onclick="clearPub();return false;">空にする</a></label><input id="pub" type="datetime-local" onfocus="fillPubNow()" onclick="fillPubNow()" onchange="checkReady()" oninput="checkReady()"></div>
-      </div>
-      <div class="form-grid">
-        <div><label>役職（どの役職が出すアンケートか）${ROLES.length ? ' <span class="req">必須</span>' : ""}</label>${roleSelect("role", tab !== "all" && tab !== "none" ? tab : "", "onRoleChange(this)", true)}</div>
-        <div><label>回答の単位 <span class="req">必須</span></label><select id="unit" onchange="checkReady()"><option value="">…</option><option value="人ごと">人ごと（1人1回答）</option><option value="班ごと">班ごと（1班1回答）</option></select></div>
-      </div>
-      <div class="form-grid">
-        <div><label>作成者 <span class="req">必須</span></label><input id="author" placeholder="お名前" value="${esc(localStorage.getItem(AUTHOR_KEY) || "")}" oninput="checkReady()"></div>
-      </div>
-      <div class="form-grid">
-        <div class="inl"><span class="inl-lb">リスト外の回答</span><label class="chk"><input type="checkbox" id="guest"> 名簿にない人も回答できるようにする</label></div>
-      </div>
-      <div class="form-grid">
-        <div class="inl"><span class="inl-lb">${ic("lock")}回答の表示</span><label class="chk"><input type="checkbox" id="secret"> 回答を非表示にする（管理者だけ確認可能）</label></div>
-      </div>
-      <div class="form-grid">
-        <div class="inl inl-sel"><span class="inl-lb">期</span>${kiSelect("kiSel", CUR_KI)}</div>
-      </div>
-      <p id="needMsg" class="need">必要事項をすべて入力してください</p>
-      <button class="btn" id="createBtn" onclick="createSurvey()" disabled>作成する</button>
-      <p class="muted">作成すると、名前のプルダウン入りのGoogleフォームができます。完了の画面に出るリンクから、聞きたい質問を足してください。公開日時を入れた場合は、その時刻まで「公開待ち」になります（最大15分遅れます）。期は今期が最初から入っています。次の期のアンケートを先に作るときは切り替えてください。</p></div></details></div>
-    <div class="panel fold dashfold"><details ${showDash ? "open" : ""} ontoggle="showDash=this.open;store.set(DASH_KEY,this.open)"><summary><span class="sl">${ic("chart")}メンバー回答状況${tab === "all" ? "" : `<span class="cnt">（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}）</span>`}</span></summary><div class="in">
+  const pc = isPC();
+  const openN = list.filter(s => !isClosed(s)).length;
+  const secName = { dash: "回答状況", open: "受付中・公開待ち", closed: "締め切り済み" }[sec];
+  const isOn = k => pc ? (k === sec || (sec === "dash" && k === "open")) : true; // PCは選んだ画面だけ出す（回答状況には受付中の一覧も出す）
+  const side = pc ? `<aside class="adm-side">
+      <button class="btn side-new" onclick="openCreate()">${ic("plus")}新しいアンケートを作る</button>
+      <nav class="side-nav">
+        ${[["dash", "chart", "回答状況", ""], ["open", "inbox", "受付中・公開待ち", openN], ["closed", "lock", "締め切り済み", closedN]].map(x =>
+          `<button class="side-item${sec === x[0] ? " on" : ""}" onclick="setSec('${x[0]}')">${ic(x[1])}<span>${x[2]}</span>${x[3] !== "" ? `<small>${x[3]}</small>` : ""}</button>`).join("")}
+      </nav>
+      <div class="side-filters">${sideFiltersHtml()}</div>
+    </aside>` : "";
+  document.getElementById("app").innerHTML = `${pc ? `<div class="adm-wrap">${side}<div class="adm-main">` : ""}<div class="hello">${pc ? esc(secName) : esc(SP.adminTitle)}<small>対象者は公開した時点で「在籍中」のメンバーに固定されます。${updating ? '　<span class="muted">最新の情報を確認中…</span>' : ""}</small></div>
+    ${pc ? "" : kiBarHtml()}
+    ${pc ? "" : `<div class="panel fold"><details ${showCreate ? "open" : ""} ontoggle="showCreate=this.open;store.set(CREATE_KEY,this.open)"><summary><span class="sl">${ic("plus")}新しいアンケートを作る</span></summary><div class="in">
+${createFormHtml(true)}</div></details></div>`}
+    ${isOn("dash") ? `<div class="panel fold dashfold"><details ${showDash || pc ? "open" : ""} ontoggle="showDash=this.open;store.set(DASH_KEY,this.open)"><summary><span class="sl">${ic("chart")}メンバー回答状況${tab === "all" ? "" : `<span class="cnt">（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}）</span>`}</span></summary><div class="in">
       <div class="dash" style="margin-bottom:0">
         <div class="tile"><div class="lb">${ic("inbox")}受付中のアンケート</div><div class="num">${curOpen.length}<small>件</small></div><div class="sub">今期（${CUR_KI}期）の締め切り済み ${curClosedN}件</div></div>
         <div class="tile"><div class="lb">${ic("clock")}未回答者がいるアンケート</div><div class="num">${notAll}<small>件</small></div><div class="sub">受付中 ${curOpen.length}件のうち</div></div>
       </div>
-    </div></details></div>
-    <div class="panel fold"><details ${showOpenList ? "open" : ""} ontoggle="showOpenList=this.open;store.set(OPENLIST_KEY,this.open)"><summary><span class="sl">${ic("inbox")}受付中・公開待ちのアンケート<span class="cnt">（${kiName}・${list.filter(s => !isClosed(s)).length}件）</span></span></summary><div class="in">
+    </div></details></div>` : ""}
+    ${isOn("open") ? `<div class="panel fold"><details ${showOpenList || pc ? "open" : ""} ontoggle="showOpenList=this.open;store.set(OPENLIST_KEY,this.open)"><summary><span class="sl">${ic("inbox")}受付中・公開待ちのアンケート<span class="cnt">（${kiName}・${list.filter(s => !isClosed(s)).length}件）</span></span></summary><div class="in">
 ${toolHtml("open")}
-      <div id="list_open">${listHtml("open")}</div></div></details></div>
-    <div class="panel past"><details ${showClosed ? "open" : ""} ontoggle="showClosed=this.open"><summary><span>${ic("lock")}締め切り済みのアンケート<span class="cnt">（${kiName}・${closedN}件）</span></span></summary>
-      <div class="in">${toolHtml("closed")}<div id="list_closed">${listHtml("closed")}</div></div></details></div>
-`;
+      <div id="list_open">${listHtml("open")}</div></div></details></div>` : ""}
+    ${isOn("closed") ? `<div class="panel past"><details ${showClosed || pc ? "open" : ""} ontoggle="showClosed=this.open"><summary><span>${ic("lock")}締め切り済みのアンケート<span class="cnt">（${kiName}・${closedN}件）</span></span></summary>
+      <div class="in">${toolHtml("closed")}<div id="list_closed">${listHtml("closed")}</div></div></details></div>` : ""}
+${pc ? "</div></div>" : ""}`;
+  document.body.classList.toggle("pc-layout", pc);
+  const hd = document.querySelector("header"); if(hd) document.documentElement.style.setProperty("--hdr-h", hd.offsetHeight + "px");
 }
 function listRows(kind){
   let rows = shown().filter(s => kind === "open" ? !isClosed(s) : isClosed(s));
@@ -704,6 +754,7 @@ async function createSurvey(){
     ["ttl", "dl", "pub", "unit"].forEach(k => { const el = document.getElementById(k); if(el) el.value = ""; });
     const gc = document.getElementById("guest"); if(gc) gc.checked = false;
     const ks = document.getElementById("kiSel"); if(ks) ks.value = CUR_KI;
+    if(isPC() && document.querySelector("#sheet1 #ttl")) sheetClose(1, false); // PCの作成のポップアップは閉じる
     load();
   } catch(e){
     modal(`<h3 style="margin-top:0">作成できませんでした</h3><p>${esc(errMsg(e))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`);

@@ -122,3 +122,31 @@
 /* 回答一覧の読み込み中は、はじめから大きく出しておく（読み込んだあとに急に広がらないように） */
 .sh-loading{min-height:calc(100vh - 125px);display:flex;align-items:center;justify-content:center}
 @media(max-width:600px){ .sh-loading{min-height:calc(100vh - 130px)} }
+
+/* ===== PC（幅1000px以上）：FLAPUP Boardと同じ「上の帯＋左のメニュー＋右の本文」 ===== */
+.hdr-set{display:none}
+@media(min-width:1000px){
+  body.pc-layout main#app{max-width:none;padding:0;margin:0}
+  .adm-wrap{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:calc(100vh - var(--hdr-h, 60px))}
+  .adm-side{position:sticky;top:var(--hdr-h, 60px);align-self:start;height:calc(100vh - var(--hdr-h, 60px));overflow:auto;background:#fafaf9;border-right:1px solid #e9e9e7;padding:18px 12px;box-sizing:border-box}
+  .side-new{width:100%;justify-content:center;display:flex;align-items:center;gap:6px;margin:0 0 16px}
+  .side-nav{display:flex;flex-direction:column;gap:4px}
+  .side-item{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;border-radius:10px;padding:11px 12px;font-size:14px;font-weight:600;color:#37352f;cursor:pointer;text-align:left}
+  .side-item:hover{background:#efefed}
+  .side-item.on{background:#37352f;color:#fff}
+  .side-item .ic{width:18px;height:18px;margin:0;color:inherit}
+  .side-item span{flex:1}
+  .side-item small{font-size:12px;font-weight:normal;opacity:.75}
+  .side-filters{margin-top:22px;padding-top:16px;border-top:1px solid #e9e9e7}
+  .side-filters label{display:block;font-size:12px;color:#787774;margin:10px 0 4px}
+  .side-filters select{width:100%}
+  .adm-main{padding:24px 32px 48px;max-width:1180px;box-sizing:border-box;width:100%}
+  .adm-main .hello{margin-top:0}
+  /* PCは選んだ画面を開いたまま出すので、開く／閉じるは出さない */
+  .adm-main .panel.fold > details > summary::after,.adm-main .panel.past > details > summary::after{display:none}
+  .adm-main .panel.fold > details > summary,.adm-main .panel.past > details > summary{cursor:default;pointer-events:none}
+  header .hdr-set{display:flex;align-items:center;gap:6px;margin-left:auto;background:#fff;color:#37352f;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}
+  header .hdr-set .ic{width:16px;height:16px;margin:0}
+  body.pc-layout header .center{display:none}
+  body.pc-layout header{padding-left:24px;padding-right:24px}
+}
