@@ -194,13 +194,14 @@ function render(){
   const past = list.filter(s => s.status === "締め切り" && (s.state === "回答済み" || s.state === "未回答"));
   const pastMiss = past.filter(s => s.state === "未回答").length;
   const first = me().name.split(/[\s　]/)[0];
-  const row = (s, open) => `<div class="li r3${s.secret ? "" : " tap"}"${s.secret ? "" : ` role="button" tabindex="0" onclick="cardView(event,'${s.id}')" onkeydown="if(event.key==='Enter')cardView(event,'${s.id}')"`}>
+  // カード全体を押して開く（ボタンは置かない）。回答が見られるものは「回答を見る」（中に「修正する」）、非表示のものは「答え直す」
+  const tapAttr = fn => ` role="button" tabindex="0" onclick="${fn}" onkeydown="if(event.key==='Enter'){${fn}}"`;
+  const go = `<span class="go" aria-hidden="true">${ic("forward")}</span>`;
+  const row = (s, open) => { const fn = s.secret ? (open && s.formUrl ? `redoMine('${s.id}')` : "") : `cardView(event,'${s.id}')`; return `<div class="li r3${fn ? " tap" : ""}"${fn ? tapAttr(fn) : ""}>
       <div class="t">${esc(s.title)}${sub(s)}</div>
       <div class="dl">締め切り ${fmtDl(s.deadline)}${open ? leftHtml(s.deadline) : ""}</div>
       <div class="at">回答 ${fmt(s.answeredAt)}${s.edited ? '<span class="edited">修正済み</span>' : ""}</div>
-      <div class="acts">${s.secret
-        ? (open && s.formUrl ? `<button class="mini" onclick="redoMine('${s.id}')">答え直す</button>` : "")
-        : (open && s.editUrl ? `<button class="mini" onclick="editMine('${s.id}')">修正する</button>` : "")}</div></div>`;
+      <div class="acts">${fn ? go : ""}</div></div>`; };
 
   const pc = isPC();
   const on = k => !pc || k === aSec;          // PCは左のメニューで選んだ画面だけ出す
@@ -217,16 +218,16 @@ function render(){
     <small>あなたではない場合は <a href="#" onclick="changeMe();return false;">名前を選び直す</a>${updating ? '　<span class="muted">最新の情報を確認中…</span>' : ""}</small></div>`);
   if(on("todo")){ h += `
     <div class="panel fold"><details ${op("todo") ? "open" : ""} ontoggle="foldSet('todo',this.open)"><summary><span class="sl">${ic("pencil")}まだ答えていないアンケート<span class="cnt">（${todo.length}件）</span></span></summary><div class="in">`;
-  h += todo.length ? `<p class="sec-note">締め切りが近い順に並んでいます</p><div class="list">` + todo.map(s => `<div class="li r1">
+  h += todo.length ? `<p class="sec-note">締め切りが近い順に並んでいます。押すと回答のフォームが開きます</p><div class="list">` + todo.map(s => `<div class="li r1 tap"${tapAttr(`answer('${s.id}')`)}>
       <div class="t">${esc(s.title)}${sub(s)}</div>
       <div class="dl">締め切り ${fmtDl(s.deadline)}${leftHtml(s.deadline)}</div>
-      <div class="acts"><button class="mini" onclick="answer('${s.id}')">回答する</button></div></div>`).join("") + `</div>`
+      <div class="acts">${go}</div></div>`).join("") + `</div>`
     : `<div class="empty">すべて回答済みです。ありがとうございます！</div>`;
   h += `</div></details></div>`; }
   if(pc && aSec === "done" && !doneOpen.length) h += `<div class="panel"><div class="empty">締め切り前で回答済みのアンケートはありません</div></div>`;
   if(pc && aSec === "past" && !past.length) h += `<div class="panel"><div class="empty">締め切り済みのアンケートはありません</div></div>`;
   if(on("done") && doneOpen.length) h += `<div class="panel fold done"><details ${op("done") ? "open" : ""} ontoggle="foldSet('done',this.open)"><summary><span class="sl">${ic("check")}回答済み・締め切り前<span class="cnt">（${doneOpen.length}件）</span></span></summary><div class="in">
-      <p class="sec-note">新しく回答した順に並んでいます。締め切りまでは回答を修正・答え直しできます</p><div class="list">${doneOpen.map(s => row(s, true)).join("")}</div></div></details></div>`;
+      <p class="sec-note">新しく回答した順に並んでいます。押すと回答を見られ、締め切りまでは修正・答え直しできます</p><div class="list">${doneOpen.map(s => row(s, true)).join("")}</div></div></details></div>`;
   if(on("past") && past.length) h += `<div class="panel past"><details ${showPast || pc ? "open" : ""} ontoggle="showPast=this.open"><summary><span>${ic("lock")}締め切り済み<span class="cnt">（${past.length}件${pastMiss ? `・<span class="past-miss">うち未回答 ${pastMiss}件</span>` : ""}）</span></span></summary>
       <div class="in">${toolHtml()}<div id="pastList">${pastListHtml()}</div></div></details></div>`;
   h += `<p class="muted" style="text-align:center">回答を送ったあと、この画面に戻ると「回答済み」に変わります（反映まで1分ほどかかることがあります）</p>`;

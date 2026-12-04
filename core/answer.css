@@ -51,3 +51,10 @@ body:has(.fp-drag){user-select:none;-webkit-user-select:none}
 .sugg li.grp{cursor:default;padding:8px 14px 4px;font-size:12px;font-weight:bold;color:#787774;background:#fafaf9;position:sticky;top:-6px}
 .sugg li.grp:hover{background:#fafaf9}
 .sugg li.sel{font-weight:bold}
+/* カード全体を押して開く（回答する・修正するのボタンは置かない） */
+.li.tap:hover{border-color:var(--red)}
+.li .go{display:inline-flex;align-items:center;color:#aaa}
+.li.tap:hover .go{color:var(--red)}
+.li .go .ic{width:18px;height:18px}
+.li.tap{position:relative;padding-right:44px}
+.li.tap>.acts{grid-area:auto;position:absolute;right:14px;top:50%;transform:translateY(-50%);margin:0}
