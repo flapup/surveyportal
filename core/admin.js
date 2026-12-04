@@ -325,7 +325,7 @@ function createFormHtml(withBtn){
         <div><label>回答の単位 <span class="req">必須</span></label><select id="unit" onchange="checkReady()"><option value="">…</option><option value="人ごと">人ごと（1人1回答）</option><option value="班ごと">班ごと（1班1回答）</option></select></div>
       </div>
       <div class="form-grid">
-        <div><label>作成者 <span class="req">必須</span></label><input id="author" placeholder="お名前" value="${esc(localStorage.getItem(AUTHOR_KEY) || "")}" oninput="checkReady();authorPickMark()"><div class="au-pick" id="auPick"></div></div>
+        <div><label>作成者 <span class="req">必須</span></label><div class="au-combo"><input id="author" placeholder="お名前（選ぶか、入力）" autocomplete="off" value="${esc(localStorage.getItem(AUTHOR_KEY) || "")}" oninput="checkReady();authorList(this,true)" onfocus="authorList(this,false)" onblur="authorClose(this)"><button type="button" class="au-tg" tabindex="-1" onmousedown="event.preventDefault()" onclick="authorToggle(this)" aria-label="担当から選ぶ">${ic("down")}</button><div class="au-dd" hidden></div></div></div>
       </div>
       <div class="form-grid">
         <div class="inl"><span class="inl-lb">${ic("userplus")}リスト外の回答</span><label class="chk"><input type="checkbox" id="guest"> 名簿にない人も回答できるようにする</label></div>
@@ -366,7 +366,7 @@ function missingItems(){
 function checkReady(){
   const btn = document.getElementById("createBtn"), msg = document.getElementById("needMsg");
   if(!btn) return;
-  const ap = document.getElementById("auPick"); if(ap && !ap.dataset.done){ ap.dataset.done = "1"; authorPick(); } // 作成欄を描いたとき、選んでいる役職の担当を候補に出す
+  authorPick(); // 作成欄を描いたとき、選んでいる役職の担当を候補に出す
   const miss = missingItems();
   const names = { ttl: "タイトル", dl: "締め切り", unit: "回答の単位", role: "役職", author: "作成者" };
   Object.keys(names).forEach(k => { const el = document.getElementById(k); if(el) el.classList.toggle("blank", miss.includes(names[k])); });
@@ -597,18 +597,27 @@ function onRoleChange(el){
  * 作成者の候補：選んだ役職（まとまりなら中の役職も）の、その期の担当を、作成者の欄の下に出す。押すと作成者に入る。
  * 【理由】「定例会向上委員会」を選んだら、その委員の中から作成者を選べるようにする（ひろみんの希望）。打ち間違いも減る。
  */
-function authorPick(){
-  const box = document.getElementById("auPick"); if(!box) return;
+function authorNames(){
   const rid = (document.getElementById("role") || {}).value || "", ki = Number((document.getElementById("kiSel") || {}).value) || CUR_KI;
   const r = ROLES.find(x => x.id === rid);
-  const names = r ? ((r.namesByKi || {})[ki] || []).slice().sort((a, b) => a.localeCompare(b, "ja")) : [];
-  if(!r){ box.innerHTML = ""; return; }
-  box.innerHTML = names.length ? `<small>${esc(r.name)}（${ki}期）の担当から選ぶ：</small>${names.map(n => `<button type="button" class="au-chip" data-n="${esc(n)}" onclick="authorSet(this.dataset.n)">${esc(n)}</button>`).join("")}`
-    : `<small class="muted">${esc(r.name)}の${ki}期の担当が登録されていません（「設定」→「役職の担当（期ごと）」で登録すると、ここから選べます）</small>`;
-  authorPickMark();
+  return { r, ki, names: r ? ((r.namesByKi || {})[ki] || []).slice().sort((a, b) => a.localeCompare(b, "ja")) : [] };
 }
-function authorSet(n){ const el = document.getElementById("author"); if(!el) return; el.value = n; checkReady(); authorPickMark(); }
-function authorPickMark(){ const v = ((document.getElementById("author") || {}).value || "").trim(); document.querySelectorAll(".au-chip").forEach(b => b.classList.toggle("on", b.dataset.n === v)); }
+/* 作成者欄：ボックスの中のプルダウンで役職の担当を選べる。候補にない名前もそのまま入力できる（ひろみんの希望）。 */
+function authorPick(){ document.querySelectorAll(".au-combo").forEach(c => { const { names } = authorNames(); c.classList.toggle("has", names.length > 0); const dd = c.querySelector(".au-dd"); if(dd && !dd.hidden) authorList(c.querySelector("input"), false); }); }
+function authorList(el, typed){
+  const c = el.closest(".au-combo"), dd = c.querySelector(".au-dd"), { r, ki, names } = authorNames();
+  c.classList.toggle("has", names.length > 0);
+  if(!names.length){ dd.hidden = true; return; }
+  const v = el.value.trim();
+  const list = typed && v ? names.filter(n => n.includes(v)) : names;
+  if(!list.length){ dd.hidden = true; return; }
+  dd.innerHTML = `<div class="au-hd">${esc(r.name)}（${ki}期）の担当</div>` + list.map(n => `<button type="button" class="au-op${n === v ? " on" : ""}" data-n="${esc(n)}" onmousedown="event.preventDefault()" onclick="authorSet(this)">${esc(n)}</button>`).join("");
+  dd.hidden = false;
+}
+function authorToggle(b){ const c = b.closest(".au-combo"), dd = c.querySelector(".au-dd"), el = c.querySelector("input"); if(document.activeElement !== el){ el.focus(); authorList(el, false); return; } if(!dd.hidden){ dd.hidden = true; return; } authorList(el, false); }
+function authorClose(el){ setTimeout(() => { const dd = el.closest(".au-combo").querySelector(".au-dd"); if(dd) dd.hidden = true; }, 150); }
+function authorSet(b){ const c = b.closest(".au-combo"), el = c.querySelector("input"); el.value = b.dataset.n; c.querySelector(".au-dd").hidden = true; el.blur(); checkReady(); }
+function authorPickMark(){}
 
 // ----- 役職の追加・管理（消さずに「使わない」にして休ませる） -----
 /** 役職を追加する画面。from は追加したあとに選ぶプルダウンのID（"role"）か、管理画面から開いたときは "manage" */

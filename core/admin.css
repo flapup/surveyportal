@@ -371,12 +371,20 @@
 .panel .ug-fold>summary{font-size:inherit}
 .ug-fold .ug-n span .hw-lb{background:var(--focus);border:0;padding:0 5px;font-size:11px;color:#fff;border-radius:3px}
 /* 作成者の候補（選んだ役職の担当） */
-.au-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
-.au-pick:empty{display:none}
-.au-pick small{flex-basis:100%;font-size:12px;color:#666}
 .au-chip{border:1px solid #ddd;background:#fff;border-radius:16px;padding:4px 12px;font-size:13px;cursor:pointer;font-family:inherit;color:#333}
 .au-chip.on{border-color:var(--red);background:#fdf2f1;color:var(--red);font-weight:bold}
 /* 回答は任意のアンケートの人数：数字を大きく、「名」は小さく（数字が主役） */
 .donut.opt{display:flex;align-items:baseline;justify-content:center;gap:4px;border:0;background:none;padding:0;line-height:1.1}
 .donut.opt .opt-num{font-size:48px;font-weight:bold;color:#337ea9;border:0;background:none;padding:0}
 .donut.opt .opt-unit{font-size:20px;font-weight:bold;color:#337ea9;border:0;background:none;padding:0}
+/* 作成者：ボックスの中のプルダウン（担当から選ぶ／自由入力） */
+.au-combo{position:relative}
+.au-combo.has input{padding-right:44px}
+.au-tg{display:none;position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;background:none;color:#888;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.au-combo.has .au-tg{display:flex}
+.au-tg svg{width:20px;height:20px}
+.au-dd{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid #ddd;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.12);max-height:240px;overflow:auto;padding:4px 0}
+.au-dd[hidden]{display:none}
+.au-hd{font-size:12px;color:#888;padding:6px 14px 4px}
+.au-op{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 14px;font-size:16px;color:#333;cursor:pointer}
+.au-op:hover,.au-op.on{background:#fbecec;color:var(--red)}
