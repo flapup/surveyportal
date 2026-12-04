@@ -113,11 +113,19 @@ function pickMe(){
   DATA = [];
   load();
 }
-function changeMe(){ store.del(ME_KEY); DATA = []; renderPick(); }
+function changeMe(){ store.del(ME_KEY); DATA = []; document.body.classList.remove("pc-layout"); renderPick(); }
 
 /** 開閉できるパネルの状態（最初は開いておく。閉じた状態は端末に覚える） */
 const foldOpen = k => store.get("surveyFold_" + k) !== false;
 const foldSet = (k, v) => store.set("surveyFold_" + k, v);
+
+/** PC（幅1000px以上）は左のメニューで画面を切り替える（todo・done・past）。選んだ画面は端末に覚える */
+const ASEC_KEY = "surveyAnsSec";
+let aSec = store.get(ASEC_KEY) || "todo";
+const PC_MQ = matchMedia("(min-width:1000px)");
+const isPC = () => PC_MQ.matches;
+PC_MQ.addEventListener("change", () => { if(me() && DATA.length) render(); else document.body.classList.remove("pc-layout"); });
+function setASec(k){ aSec = k; store.set(ASEC_KEY, k); render(); window.scrollTo(0, 0); }
 
 /** 一覧を読み込む */
 async function load(){
@@ -170,21 +178,38 @@ function render(){
         ? (open && s.formUrl ? `<button class="mini" onclick="redoMine('${s.id}')">答え直す</button>` : "")
         : `<button class="mini gray" onclick="viewMine('${s.id}')">回答を見る</button>${open && s.editUrl ? `<button class="mini" onclick="editMine('${s.id}')">修正する</button>` : ""}`}</div></div>`;
 
-  let h = `<div class="hello">こんにちは ${esc(first)}さん
-    <small>あなたではない場合は <a href="#" onclick="changeMe();return false;">名前を選び直す</a>${updating ? '　<span class="muted">最新の情報を確認中…</span>' : ""}</small></div>
-    <div class="panel fold"><details ${foldOpen("todo") ? "open" : ""} ontoggle="foldSet('todo',this.open)"><summary><span class="sl">${ic("pencil")}まだ答えていないアンケート<span class="cnt">（${todo.length}件）</span></span></summary><div class="in">`;
+  const pc = isPC();
+  const on = k => !pc || k === aSec;          // PCは左のメニューで選んだ画面だけ出す
+  const op = k => pc || foldOpen(k);           // PCは開いたまま出す
+  const secName = { todo: "まだ答えていないアンケート", done: "回答済み・締め切り前", past: "締め切り済み" }[aSec];
+  const side = pc ? `<aside class="adm-side">
+      <div class="side-me"><b>${esc(me().name)}さん</b><small>あなたではない場合は <a href="#" onclick="changeMe();return false;">名前を選び直す</a></small></div>
+      <nav class="side-nav">
+        ${[["todo", "pencil", "まだ答えていない", todo.length], ["done", "check", "回答済み・締め切り前", doneOpen.length], ["past", "lock", "締め切り済み", past.length]].map(x =>
+          `<button class="side-item${aSec === x[0] ? " on" : ""}" onclick="setASec('${x[0]}')">${ic(x[1])}<span>${x[2]}</span><small>${x[3]}</small></button>`).join("")}
+      </nav>
+    </aside>` : "";
+  let h = (pc ? `<div class="adm-wrap">${side}<div class="adm-main"><div class="hello">${esc(secName)}${updating ? '<small><span class="muted">最新の情報を確認中…</span></small>' : ""}</div>` : `<div class="hello">こんにちは ${esc(first)}さん
+    <small>あなたではない場合は <a href="#" onclick="changeMe();return false;">名前を選び直す</a>${updating ? '　<span class="muted">最新の情報を確認中…</span>' : ""}</small></div>`);
+  if(on("todo")){ h += `
+    <div class="panel fold"><details ${op("todo") ? "open" : ""} ontoggle="foldSet('todo',this.open)"><summary><span class="sl">${ic("pencil")}まだ答えていないアンケート<span class="cnt">（${todo.length}件）</span></span></summary><div class="in">`;
   h += todo.length ? `<p class="sec-note">締め切りが近い順に並んでいます</p><div class="list">` + todo.map(s => `<div class="li r1">
       <div class="t">${esc(s.title)}${sub(s)}</div>
       <div class="dl">締め切り ${fmtDl(s.deadline)}${leftHtml(s.deadline)}</div>
       <div class="acts"><button class="mini" onclick="answer('${s.id}')">回答する</button></div></div>`).join("") + `</div>`
     : `<div class="empty">すべて回答済みです。ありがとうございます！</div>`;
-  h += `</div></details></div>`;
-  if(doneOpen.length) h += `<div class="panel fold done"><details ${foldOpen("done") ? "open" : ""} ontoggle="foldSet('done',this.open)"><summary><span class="sl">${ic("check")}回答済み・締め切り前<span class="cnt">（${doneOpen.length}件）</span></span></summary><div class="in">
+  h += `</div></details></div>`; }
+  if(pc && aSec === "done" && !doneOpen.length) h += `<div class="panel"><div class="empty">締め切り前で回答済みのアンケートはありません</div></div>`;
+  if(pc && aSec === "past" && !past.length) h += `<div class="panel"><div class="empty">締め切り済みのアンケートはありません</div></div>`;
+  if(on("done") && doneOpen.length) h += `<div class="panel fold done"><details ${op("done") ? "open" : ""} ontoggle="foldSet('done',this.open)"><summary><span class="sl">${ic("check")}回答済み・締め切り前<span class="cnt">（${doneOpen.length}件）</span></span></summary><div class="in">
       <p class="sec-note">新しく回答した順に並んでいます。締め切りまでは回答を修正・答え直しできます</p><div class="list">${doneOpen.map(s => row(s, true)).join("")}</div></div></details></div>`;
-  if(past.length) h += `<div class="panel past"><details ${showPast ? "open" : ""} ontoggle="showPast=this.open"><summary><span>${ic("lock")}締め切り済み<span class="cnt">（${past.length}件${pastMiss ? `・<span class="past-miss">うち未回答 ${pastMiss}件</span>` : ""}）</span></span></summary>
+  if(on("past") && past.length) h += `<div class="panel past"><details ${showPast || pc ? "open" : ""} ontoggle="showPast=this.open"><summary><span>${ic("lock")}締め切り済み<span class="cnt">（${past.length}件${pastMiss ? `・<span class="past-miss">うち未回答 ${pastMiss}件</span>` : ""}）</span></span></summary>
       <div class="in">${toolHtml()}<div id="pastList">${pastListHtml()}</div></div></details></div>`;
   h += `<p class="muted" style="text-align:center">回答を送ったあと、この画面に戻ると「回答済み」に変わります（反映まで1分ほどかかることがあります）</p>`;
+  if(pc) h += `</div></div>`;
   document.getElementById("app").innerHTML = h;
+  document.body.classList.toggle("pc-layout", pc);
+  const hd = document.querySelector("header"); if(hd) document.documentElement.style.setProperty("--hdr-h", hd.offsetHeight + "px");
 }
 const find = id => DATA.find(s => s.id === id);
 
