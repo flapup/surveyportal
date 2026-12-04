@@ -370,3 +370,9 @@
 .panel .ug-fold>summary::after{content:none !important;display:none !important}
 .panel .ug-fold>summary{font-size:inherit}
 .ug-fold .ug-n span .hw-lb{background:var(--focus);border:0;padding:0 5px;font-size:11px;color:#fff;border-radius:3px}
+/* 作成者の候補（選んだ役職の担当） */
+.au-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.au-pick:empty{display:none}
+.au-pick small{flex-basis:100%;font-size:12px;color:#666}
+.au-chip{border:1px solid #ddd;background:#fff;border-radius:16px;padding:4px 12px;font-size:13px;cursor:pointer;font-family:inherit;color:#333}
+.au-chip.on{border-color:var(--red);background:#fdf2f1;color:var(--red);font-weight:bold}

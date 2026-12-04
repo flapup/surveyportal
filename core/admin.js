@@ -325,10 +325,10 @@ function createFormHtml(withBtn){
         <div><label>回答の単位 <span class="req">必須</span></label><select id="unit" onchange="checkReady()"><option value="">…</option><option value="人ごと">人ごと（1人1回答）</option><option value="班ごと">班ごと（1班1回答）</option></select></div>
       </div>
       <div class="form-grid">
-        <div><label>作成者 <span class="req">必須</span></label><input id="author" placeholder="お名前" value="${esc(localStorage.getItem(AUTHOR_KEY) || "")}" oninput="checkReady()"></div>
+        <div><label>作成者 <span class="req">必須</span></label><input id="author" placeholder="お名前" value="${esc(localStorage.getItem(AUTHOR_KEY) || "")}" oninput="checkReady();authorPickMark()"><div class="au-pick" id="auPick"></div></div>
       </div>
       <div class="form-grid">
-        <div class="inl"><span class="inl-lb">リスト外の回答</span><label class="chk"><input type="checkbox" id="guest"> 名簿にない人も回答できるようにする</label></div>
+        <div class="inl"><span class="inl-lb">${ic("userplus")}リスト外の回答</span><label class="chk"><input type="checkbox" id="guest"> 名簿にない人も回答できるようにする</label></div>
       </div>
       <div class="form-grid">
         <div class="inl"><span class="inl-lb">${ic("lock")}回答の表示</span><label class="chk"><input type="checkbox" id="secret"> 回答を非表示にする（管理者だけ確認可能）</label></div>
@@ -340,7 +340,7 @@ function createFormHtml(withBtn){
         <div class="inl inl-top"><span class="inl-lb">${ic("users")}対象者</span>${targetPickHtml("ct", [], true)}</div>
       </div>
       <div class="form-grid">
-        <div class="inl inl-sel"><span class="inl-lb">期</span>${kiSelect("kiSel", CUR_KI)}</div>
+        <div class="inl inl-sel"><span class="inl-lb">${ic("calendar")}期</span>${kiSelect("kiSel", CUR_KI)}</div>
       </div>
       <p id="needMsg" class="need">必要事項をすべて入力してください</p>
       ${withBtn ? `<button class="btn" id="createBtn" onclick="createSurvey()" disabled>作成する</button>` : ""}
@@ -366,6 +366,7 @@ function missingItems(){
 function checkReady(){
   const btn = document.getElementById("createBtn"), msg = document.getElementById("needMsg");
   if(!btn) return;
+  const ap = document.getElementById("auPick"); if(ap && !ap.dataset.done){ ap.dataset.done = "1"; authorPick(); } // 作成欄を描いたとき、選んでいる役職の担当を候補に出す
   const miss = missingItems();
   const names = { ttl: "タイトル", dl: "締め切り", unit: "回答の単位", role: "役職", author: "作成者" };
   Object.keys(names).forEach(k => { const el = document.getElementById(k); if(el) el.classList.toggle("blank", miss.includes(names[k])); });
@@ -564,7 +565,7 @@ function tgtSetKi(pfx, ki){
   const note = document.querySelector(`#${pfx}Note b`); if(note) note.textContent = ki + "期";
 }
 document.addEventListener("change", e => {
-  if(e.target.id === "kiSel") tgtSetKi("ct", e.target.value);
+  if(e.target.id === "kiSel"){ tgtSetKi("ct", e.target.value); authorPick(); }
   if(e.target.id === "ek") tgtSetKi("et", e.target.value);
 });
 function tgtMode(pfx){
@@ -590,8 +591,24 @@ function roleSelect(id, selected, onchg, allowAdd){
 function onRoleChange(el){
   if(el.value === "__new"){ el.value = el.dataset.prev || ""; addRoleModal(el.id); return; }
   el.dataset.prev = el.value;
-  checkReady();
+  checkReady(); authorPick();
 }
+/**
+ * 作成者の候補：選んだ役職（まとまりなら中の役職も）の、その期の担当を、作成者の欄の下に出す。押すと作成者に入る。
+ * 【理由】「定例会向上委員会」を選んだら、その委員の中から作成者を選べるようにする（ひろみんの希望）。打ち間違いも減る。
+ */
+function authorPick(){
+  const box = document.getElementById("auPick"); if(!box) return;
+  const rid = (document.getElementById("role") || {}).value || "", ki = Number((document.getElementById("kiSel") || {}).value) || CUR_KI;
+  const r = ROLES.find(x => x.id === rid);
+  const names = r ? ((r.namesByKi || {})[ki] || []).slice().sort((a, b) => a.localeCompare(b, "ja")) : [];
+  if(!r){ box.innerHTML = ""; return; }
+  box.innerHTML = names.length ? `<small>${esc(r.name)}（${ki}期）の担当から選ぶ：</small>${names.map(n => `<button type="button" class="au-chip" data-n="${esc(n)}" onclick="authorSet(this.dataset.n)">${esc(n)}</button>`).join("")}`
+    : `<small class="muted">${esc(r.name)}の${ki}期の担当が登録されていません（「設定」→「役職の担当（期ごと）」で登録すると、ここから選べます）</small>`;
+  authorPickMark();
+}
+function authorSet(n){ const el = document.getElementById("author"); if(!el) return; el.value = n; checkReady(); authorPickMark(); }
+function authorPickMark(){ const v = ((document.getElementById("author") || {}).value || "").trim(); document.querySelectorAll(".au-chip").forEach(b => b.classList.toggle("on", b.dataset.n === v)); }
 
 // ----- 役職の追加・管理（消さずに「使わない」にして休ませる） -----
 /** 役職を追加する画面。from は追加したあとに選ぶプルダウンのID（"role"）か、管理画面から開いたときは "manage" */
@@ -1103,7 +1120,7 @@ function duplicate(id){
   modal(`<h3 style="margin-top:0">アンケートを複製</h3><p class="muted">質問はそのまま引き継ぎます。回答は引き継ぎません。回答の単位（${esc(s.unit)}）も同じになります。完了の画面に、質問を編集するリンクが出ます。</p>
     <label>タイトル</label><input id="dt" value="${esc(s.title)}（コピー）">
     <label>役職</label>${roleSelect("dr", s.roleId || (tab !== "all" && tab !== "none" ? tab : ""))}
-    <label>期</label>${kiSelect("dk", CUR_KI)}
+    <label>${ic("calendar")}期</label>${kiSelect("dk", CUR_KI)}
     <label>締め切り</label><input id="dd" type="date" min="${todayStr()}">
     <label>公開日時（空ならすぐ公開）</label><input id="dp" type="datetime-local">
     <button class="btn" onclick="doDuplicate('${id}')">複製する</button> <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
@@ -1305,13 +1322,13 @@ function editSurvey(id){
     ${canUnit ? `<label>公開日時</label><input type="datetime-local" id="ep" value="${esc(String(s.publishAt || "").slice(0, 16))}">
     <p class="muted">この日時になると自動で公開します（15分おきに確かめるので、少し遅れることがあります）。すぐ公開するときは「今すぐ公開」を使ってください。</p>` : ""}
     <label>役職</label>${roleSelect("er", s.roleId || "")}
-    <label>期</label>${kiSelect("ek", kiOf(s))}
+    <label>${ic("calendar")}期</label>${kiSelect("ek", kiOf(s))}
     <label>回答の単位</label>
     <select id="eu" ${canUnit ? "" : "disabled"}>
       <option value="人ごと" ${u === "人ごと" ? "selected" : ""}>人ごと（1人1回答）</option>
       <option value="班ごと" ${u === "班ごと" ? "selected" : ""}>班ごと（1班1回答）</option></select>
     <p class="muted">${canUnit ? "回答の単位を変えると、フォームの説明文と「お名前」の注意書きも自動で直ります。" : "回答の単位は、公開したあとは変えられません。対象者と集計がずれるためです。"}</p>
-    <label>リスト外の回答</label>
+    <label>${ic("userplus")}リスト外の回答</label>
     <label class="chk"><input type="checkbox" id="eg" ${s.allowGuest ? "checked" : ""} ${canUnit ? "" : "disabled"}> 名簿にない人も回答できるようにする</label>
     <p class="muted">${canUnit ? "オンにすると、フォームの名前の選択肢に「リストにない方」が加わり、選んだ人は名前を書いてから質問に進みます。" : "リスト外の受け付けも、公開したあとは変えられません。"}</p>
     <label>${ic("lock")}回答の表示</label>

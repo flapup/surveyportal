@@ -66,6 +66,8 @@ const ICONS = {
  "chart": "<path d=\"M3 3v18h18\"/><path d=\"M8 17v-4M13 17V8M18 17v-7\"/>",
  "comment": "<path d=\"M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z\"/>",
  "user": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/>",
+ "userplus": "<circle cx=\"10\" cy=\"8\" r=\"4\"/><path d=\"M2 21a8 8 0 0 1 13.3-6\"/><path d=\"M19 14v6M16 17h6\"/>",
+ "calendar": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M16 3v4M8 3v4M3 10h18\"/>",
  "gear": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z\"/>",
  "book": "<path d=\"M4 19.5A2.5 2.5 0 0 1 6.5 17H20\"/><path d=\"M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z\"/>",
  "list": "<path d=\"M8 6h13M8 12h13M8 18h13\"/><path d=\"M3 6h.01M3 12h.01M3 18h.01\"/>",
@@ -130,6 +132,8 @@ function sheetOpen(lv, title, body, foot, onClose, menu){
   if(!sameTitle) s.box.style.minHeight = ""; // しぼりこみで固定した高さは、別の画面に入れ替えたら外す（同じ画面の描き直しでは残す）
   // 「保存しています…」のような読み込み中の1行に入れ替えるときは、元の高さのままにする（急に小さくなって見にくいため）
   if(swap && h0 && /class="loading/.test(body) && body.length < 400) s.box.style.minHeight = h0 + "px";
+  // 初めから読み込み中の1行だけのとき（「作成中…」など）は、そのあとに出る完了の画面と同じくらいの高さにしておく（大きさが変わって見にくいため）
+  else if(!swap && /class="loading/.test(body) && body.length < 400) s.box.style.minHeight = "min(46vh, 480px)";
   s.box.querySelector(".sh-title").innerHTML = title || "";
   const mb = s.box.querySelector(".sh-menu");
   if(menu){ mb.setAttribute("onclick", menu); mb.style.display = ""; } else { mb.removeAttribute("onclick"); mb.style.display = "none"; }
