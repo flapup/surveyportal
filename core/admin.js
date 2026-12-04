@@ -1297,7 +1297,7 @@ function renderDetail(id){
       <div class="dm"><span class="dm-l">締め切り</span><span class="dm-v">${fmtDl(m.deadline)}</span></div>
       <div class="dm"><span class="dm-l">役職</span><span class="dm-v">${rn ? esc(rn) : '<span class="muted">未設定</span>'}</span></div>
     </div>
-    ${s && s.optional ? `<div class="panel" style="text-align:center"><div class="donut opt">${m.answered + (m.guest || 0)}<small>${unitW}</small></div>
+    ${s && s.optional ? `<div class="panel" style="text-align:center"><div class="donut opt"><span class="opt-num">${m.answered + (m.guest || 0)}</span><span class="opt-unit">${unitW}</span></div>
       <div class="muted">回答は任意のアンケートです。答えた${m.unit === "班ごと" ? "班" : "人"}の数だけを出しています${m.guest ? `（うちリスト外 ${m.guest}件）` : ""}</div></div>`
     : `<div class="panel" style="text-align:center"><div class="donut">${m.rate}%</div>
       <div class="muted">${m.answered} / ${m.total}${unitW} 回答${m.guest ? `　＋ リスト外の回答 ${m.guest}件（回答率には入れていません）` : ""}</div>

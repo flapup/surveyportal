@@ -376,3 +376,7 @@
 .au-pick small{flex-basis:100%;font-size:12px;color:#666}
 .au-chip{border:1px solid #ddd;background:#fff;border-radius:16px;padding:4px 12px;font-size:13px;cursor:pointer;font-family:inherit;color:#333}
 .au-chip.on{border-color:var(--red);background:#fdf2f1;color:var(--red);font-weight:bold}
+/* 回答は任意のアンケートの人数：数字を大きく、「名」は小さく（数字が主役） */
+.donut.opt{display:flex;align-items:baseline;justify-content:center;gap:4px;border:0;background:none;padding:0;line-height:1.1}
+.donut.opt .opt-num{font-size:48px;font-weight:bold;color:#337ea9;border:0;background:none;padding:0}
+.donut.opt .opt-unit{font-size:20px;font-weight:bold;color:#337ea9;border:0;background:none;padding:0}
