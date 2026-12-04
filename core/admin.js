@@ -936,6 +936,7 @@ let SUM = null, DETAIL = null;
 async function openDetail(id, fresh){
   const s = find(id);
   const keepScroll = DETAIL === id ? (document.querySelector("#sheet1 .sh-body") || {}).scrollTop : 0;
+  if(DETAIL !== id) RESP_Q = "";
   DETAIL = id; SUM = null;
   const close = () => { DETAIL = null; SUM = null; if(TILE_BACK){ const k = TILE_BACK; TILE_BACK = null; setTimeout(() => openTileList(k), 280); } };
   sheetOpen(1, esc(s ? s.title : "回答一覧"), `<div class="loading sh-loading">集計中…</div>`, "", close, `openActMenu(event,'${id}')`);
@@ -1005,7 +1006,8 @@ function renderDetail(id){
       <button class="btn sm" onclick="csvExport('${id}')">${ic("download")}CSVで出力</button></div>
     ${m.status === "受付中" ? `<button class="outline" onclick="closeSurvey('${id}')">このアンケートを締め切る</button>
       <p class="muted" style="text-align:center">締め切り（${fmtDl(m.deadline)}）を過ぎると自動で締め切られます。早めに締めたいときはこのボタンを押してください。</p>`
-    : m.status === "締め切り" ? `<button class="outline" onclick="reopen('${id}')">受付を再開する</button>` : ""}`, "", null, `openActMenu(event,'${id}')`);
+    : m.status === "締め切り" ? `<button class="outline" onclick="reopen('${id}')">受付を再開する</button>` : ""}
+    ${respPanelHtml(m)}`, "", null, `openActMenu(event,'${id}')`);
 }
 // ----- 編集（役職・期・回答の単位） -----
 /** 編集のポップアップを出す。回答の単位は公開待ちのときだけ選べる */
@@ -1487,5 +1489,39 @@ function openTileList(kind){
   const body = `<div class="tile-pop"><p class="muted" style="margin-top:0">${note}${tab === "all" ? "" : `（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}のみ）`}　カードを押すと回答一覧を開きます。</p>
     ${rows.length ? `<div class="list">${rows.map(rowHtml).join("")}</div>` : `<div class="empty">${kind === "notall" ? "未回答者がいるアンケートはありません" : "受付中のアンケートはありません"}</div>`}</div>`;
   sheetOpen(1, `${title}<span class="cnt">（${rows.length}件）</span>`, body, "", () => { TILE_KIND = null; });
+}
+// ----- 回答の詳細（回答一覧のいちばん下。1人1行のカード、押すとその人の答えを全部出す） -----
+let showResp = true, RESP_Q = "";
+function respPanelHtml(m){
+  if(!m.responses) return `<div class="panel"><h2>回答の詳細</h2><p class="muted">「集計を作り直す」を押すと表示されます。</p></div>`;
+  const list = m.responses, n = list.length;
+  return `<div class="panel fold resp"><details ${showResp ? "open" : ""} ontoggle="showResp=this.open"><summary><span class="sl">${ic("file")}回答の詳細<span class="cnt">（${n}件）</span></span></summary><div class="in">
+    ${n > 8 ? `<div class="search resp-q">${ic("search")}<input type="search" placeholder="名前・班・答えで探す" value="${esc(RESP_Q)}" oninput="RESP_Q=this.value;respFilter()"></div>` : ""}
+    ${n ? `<p class="muted" style="margin-top:0">新しい回答が上です。カードを押すと、その方の答えをすべて見られます。</p><div class="list resp-list">${list.map((r, i) => respCardHtml(r, i)).join("")}</div><div class="empty resp-none" hidden>条件に合う回答はありません</div>` : `<div class="empty">まだ回答はありません</div>`}
+  </div></details></div>`;
+}
+function respCardHtml(r, i){
+  const first = (r.items || []).find(x => x.a && x.a !== "（未記入）");
+  const who = r.han && SUM.unit !== "班ごと" ? `<span class="resp-han">${esc(r.han)}</span>` : "";
+  const title = SUM.unit === "班ごと" ? `${esc(r.han || "")}班<small>（${esc(r.name)}さんが回答）</small>` : `${who}${esc(r.name)}`;
+  const hay = [r.label, r.name, r.han].concat((r.items || []).map(x => x.a)).join(" ").toLowerCase();
+  return `<div class="li resp-card" role="button" tabindex="0" data-q="${esc(hay)}" onclick="respOpen(${i})" onkeydown="if(event.key==='Enter')respOpen(${i})">
+    <div class="resp-main"><div class="resp-name">${title}${r.kind === "リスト外" ? '<span class="guest">リスト外</span>' : ""}${r.edited ? '<span class="resp-ed">修正済み</span>' : ""}</div>
+      <div class="resp-prev">${first ? `<b>${esc(first.q)}：</b>${esc(first.a.replace(/\n/g, " / "))}` : '<span class="muted">お名前以外の答えはありません</span>'}</div></div>
+    <div class="resp-at">${r.at ? fmt(r.at) : ""}</div><span class="resp-go">${ic("forward")}</span></div>`;
+}
+function respFilter(){
+  const q = RESP_Q.trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll(".resp-card").forEach(el => { const ok = !q || el.dataset.q.includes(q); el.hidden = !ok; if(ok) shown++; });
+  const none = document.querySelector(".resp-none"); if(none) none.hidden = shown > 0;
+}
+function respOpen(i){
+  const r = SUM && SUM.responses && SUM.responses[i]; if(!r) return;
+  const head = SUM.unit === "班ごと" ? `${esc(r.han || "")}班（${esc(r.name)}さん）` : `${r.han ? esc(r.han) + "｜" : ""}${esc(r.name)}さん`;
+  modal(`<h3>${ic("file")}${head}の回答</h3>
+    <p class="muted" style="margin-top:0">${r.at ? `回答日時 ${fmt(r.at)}` : ""}${r.edited ? "　・修正済み（最新の内容）" : ""}${r.kind === "リスト外" ? "　・リスト外の回答" : ""}</p>
+    ${(r.items || []).length ? `<div class="resp-qa">${r.items.map(x => `<div class="resp-row"><div class="resp-qt">${esc(x.q)}</div><div class="resp-av${x.a === "（未記入）" ? " muted" : ""}">${esc(x.a).replace(/\n/g, "<br>")}</div></div>`).join("")}</div>` : `<div class="empty">お名前以外の質問はありません</div>`}
+    <div>${i > 0 ? `<button class="btn gray" onclick="respOpen(${i - 1})">${ic("back")}前の回答</button>` : ""}${i < SUM.responses.length - 1 ? ` <button class="btn gray" onclick="respOpen(${i + 1})">次の回答${ic("forward")}</button>` : ""} <button class="btn gray" onclick="closeModal()">閉じる</button></div>`);
 }
 load();
