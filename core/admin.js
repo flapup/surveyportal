@@ -334,6 +334,9 @@ function createFormHtml(withBtn){
         <div class="inl"><span class="inl-lb">${ic("users")}回答の任意</span><label class="chk"><input type="checkbox" id="optional"> 回答は任意（全員が答えなくてよい）</label></div>
       </div>
       <div class="form-grid">
+        <div class="inl inl-top"><span class="inl-lb">${ic("users")}対象者</span>${targetPickHtml("ct", [], true)}</div>
+      </div>
+      <div class="form-grid">
         <div class="inl inl-sel"><span class="inl-lb">期</span>${kiSelect("kiSel", CUR_KI)}</div>
       </div>
       <p id="needMsg" class="need">必要事項をすべて入力してください</p>
@@ -381,6 +384,34 @@ function clearPub(){
   const el = document.getElementById("pub");
   if(el){ el.value = ""; checkReady(); }
 }
+// ----- 対象の役職（答える人を役職でしぼる） -----
+// 【理由】役員だけ・委員会だけに聞きたいアンケートで、関係のない人が未回答に並ばないようにする。役職の一覧はアンケートを出す役職と同じ。
+//  だれがどの役職かは、Notionの役職DBの「メンバー」で手でつなぐ。公開したときに、その時点のつながりで対象者が決まる。
+function targetPickHtml(pfx, ids, enabled){
+  ids = ids || [];
+  const rs = activeRoles();
+  const on = ids.length > 0;
+  if(!rs.length) return `<p class="muted">役職がまだありません。「設定」→「役職の管理」で追加してください。</p>`;
+  return `<div class="tgt-pick" id="${pfx}Box">
+    <label class="chk"><input type="radio" name="${pfx}Mode" value="all" ${on ? "" : "checked"} ${enabled ? "" : "disabled"} onchange="tgtMode('${pfx}')"> メンバー全員</label>
+    <label class="chk"><input type="radio" name="${pfx}Mode" value="role" ${on ? "checked" : ""} ${enabled ? "" : "disabled"} onchange="tgtMode('${pfx}')"> 役職でしぼる</label>
+    <div class="tgt-roles" id="${pfx}Roles" ${on ? "" : "hidden"}>
+      ${rs.map(r => `<label class="tgt-role${r.members ? "" : " none"}"><input type="checkbox" value="${r.id}" ${ids.includes(r.id) ? "checked" : ""} ${enabled ? "" : "disabled"}><span>${esc(r.name)}</span><small>${r.members ? r.members + "名" : "メンバー未登録"}</small></label>`).join("")}
+      <p class="field-note">だれがどの役職かは、Notionの役職DBの「メンバー」でつなぎます。公開したときのつながりで対象者が決まります。人数はNotionから読み直したときのものです。</p>
+    </div></div>`;
+}
+function tgtMode(pfx){
+  const role = (document.querySelector(`input[name="${pfx}Mode"]:checked`) || {}).value === "role";
+  const box = document.getElementById(pfx + "Roles"); if(box) box.hidden = !role;
+}
+/** 選んだ対象の役職ID。「メンバー全員」なら空の配列。役職でしぼるのに1つも選んでいなければ null */
+function tgtValue(pfx){
+  const m = document.querySelector(`input[name="${pfx}Mode"]:checked`);
+  if(!m || m.value !== "role") return [];
+  const ids = [...document.querySelectorAll(`#${pfx}Roles input:checked`)].map(x => x.value);
+  return ids.length ? ids : null;
+}
+const targetLabel = s => (s.targetRoleIds || []).length ? s.targetRoleIds.map(id => roleName(id) || "（不明な役職）").join("・") : "";
 function roleSelect(id, selected, onchg, allowAdd){
   return `<select id="${id}" data-prev="${esc(selected || "")}"${onchg ? ` onchange="${onchg}"` : ""}><option value="">（役職を選ばない）</option>` +
     activeRoles().map(r => `<option value="${r.id}" ${r.id === selected ? "selected" : ""}>${esc(r.name)}</option>`).join("") +
@@ -684,7 +715,7 @@ function rowHtml(s){
   const kiTag = kiView === "all" || kiOf(s) !== CUR_KI ? `<span class="ki">${kiOf(s)}期</span>` : "";
   return `<div class="li c adm ${isClosed(s) ? "closed" : ""}" role="button" tabindex="0" onclick="cardOpen(event,'${s.id}')" onkeydown="if(event.key==='Enter')cardOpen(event,'${s.id}')">
       <div class="tg">${tagHtml(s)}</div>
-      <div class="t">${esc(s.title)}<small>${kiTag}${tab === "all" && roleName(s.roleId) ? `<span class="role">${esc(roleName(s.roleId))}</span>` : ""}<span class="unit">${unitLabel(s.unit)}</span>${s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s.optional ? '<span class="opt">回答は任意</span>' : ""}${s.status === "公開待ち" && s.publishAt ? `<span class="meta">公開 ${fmt(s.publishAt)}</span>` : ""}${s.author ? `<span class="meta">作成 ${esc(s.author)}</span>` : ""}</small></div>
+      <div class="t">${esc(s.title)}<small>${kiTag}${tab === "all" && roleName(s.roleId) ? `<span class="role">${esc(roleName(s.roleId))}</span>` : ""}<span class="unit">${unitLabel(s.unit)}</span>${s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s.optional ? '<span class="opt">回答は任意</span>' : ""}${targetLabel(s) ? `<span class="tgtr">${ic("users")}対象：${esc(targetLabel(s))}</span>` : ""}${s.status === "公開待ち" && s.publishAt ? `<span class="meta">公開 ${fmt(s.publishAt)}</span>` : ""}${s.author ? `<span class="meta">作成 ${esc(s.author)}</span>` : ""}</small></div>
       <div class="prog">${s.status === "公開待ち" || s.status === "生成中" ? '<span class="muted">公開前</span>' : s.optional ? `<span class="opt-n">${ic("users")}回答 <b>${s.answered + (s.guest || 0)}</b>${s.unit === "班ごと" ? "班" : "名"}</span><small>任意のアンケート（回答率は出しません）</small>` : `<span class="bar"><span style="width:${rate(s)}%"></span></span><b>${rate(s)}%</b><small>${s.answered} / ${s.total}${s.unit === "班ごと" ? "班" : "名"}${s.guest ? `＋リスト外${s.guest}` : ""}</small>`}</div>
       <div class="dl">${fmtDl(s.deadline)}${s.status === "受付中" ? leftHtml(s.deadline) : ""}</div>
       <div class="acts">${actsHtml(s)}</div></div>`;
@@ -777,6 +808,8 @@ async function createSurvey(){
     ki: Number(document.getElementById("kiSel").value) || CUR_KI, allowGuest: !!(document.getElementById("guest") || {}).checked,
     secret: !!(document.getElementById("secret") || {}).checked, optional: !!(document.getElementById("optional") || {}).checked };
   if(p.deadline < todayStr()){ toast("締め切りは今日以降の日付にしてください"); return; }
+  p.targetRoleIds = tgtValue("ct");
+  if(p.targetRoleIds === null){ toast("対象の役職を1つ以上選んでください"); return; }
   if(openFull() && (!p.publishAt || new Date(p.publishAt) <= new Date()) && !confirm(`受付中のアンケートが上限（${OPEN_LIMIT}件）のため、すぐには公開できません。\n「公開待ち」で作成して、受付中のアンケートを締め切ってから公開しますか？`)) return;
   localStorage.setItem(AUTHOR_KEY, p.author);
   const btn = document.getElementById("createBtn"); btn.disabled = true;
@@ -1019,7 +1052,7 @@ function renderDetail(id){
   const rn = s ? roleName(s.roleId) : "";
   sheetOpen(1, esc(m.title), `
     <div class="dtitle dtitle-pop">${m.status === "受付中" ? `<button class="mini gray dact" title="締め切り（${fmtDl(m.deadline)}）を過ぎると自動で締め切られます。早めに締めたいときに押してください" onclick="closeSurvey('${id}')">${ic("lock")}締め切る</button>`
-      : m.status === "締め切り" ? `<button class="mini gray dact" onclick="reopen('${id}')">${ic("unlock")}受付を再開する</button>` : ""}${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}<span class="unit">${unitLabel(m.unit)}</span>${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}</span></div>
+      : m.status === "締め切り" ? `<button class="mini gray dact" onclick="reopen('${id}')">${ic("unlock")}受付を再開する</button>` : ""}${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}<span class="unit">${unitLabel(m.unit)}</span>${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s && targetLabel(s) ? `<span class="tgtr">${ic("users")}対象：${esc(targetLabel(s))}</span>` : ""}</span></div>
     <div class="dmeta">
       <div class="dm"><span class="dm-l">締め切り</span><span class="dm-v">${fmtDl(m.deadline)}</span></div>
       <div class="dm"><span class="dm-l">役職</span><span class="dm-v">${rn ? esc(rn) : '<span class="muted">未設定</span>'}</span></div>
@@ -1061,6 +1094,9 @@ function editSurvey(id){
     <label>${ic("lock")}回答の表示</label>
     <label class="chk"><input type="checkbox" id="es" ${s.secret ? "checked" : ""}> 回答を非表示にする（管理者だけ確認可能）</label>
     <p class="muted">オンにすると、回答する人の画面で「回答を見る」「修正する」が出なくなり、自分の答えも他の人の答えも見られなくなります。直したい人は「答え直す」で最初から送り直します。いつでも切り替えられます。</p>
+    <label>${ic("users")}対象者</label>
+    ${targetPickHtml("et", s.targetRoleIds || [], canUnit)}
+    <p class="muted">${canUnit ? "役職でしぼると、その役職についているメンバーだけが対象になります。" : "対象者は、公開したときに決まっています。公開したあとは変えられません。"}</p>
     <label>${ic("users")}回答の任意</label>
     <label class="chk"><input type="checkbox" id="eo" ${s.optional ? "checked" : ""}> 回答は任意（全員が答えなくてよい）</label>
     <p class="muted">オンにすると、回答率・未回答の一覧・リマインド文を出さず、「回答 ○名」と集計だけを出します。回答する人の画面では「答えてもいいアンケート」の欄に出て、答えなくても「未回答」になりません。いつでも切り替えられます。</p>
@@ -1093,6 +1129,8 @@ async function doEdit(id){
   const p = { roleId: document.getElementById("er").value, ki: Number(document.getElementById("ek").value) || kiOf(s), secret: document.getElementById("es").checked, optional: document.getElementById("eo").checked };
   if(s.status === "公開待ち"){
     p.unit = document.getElementById("eu").value; p.allowGuest = document.getElementById("eg").checked;
+    p.targetRoleIds = tgtValue("et");
+    if(p.targetRoleIds === null) return toast("対象の役職を1つ以上選んでください");
     const pub = document.getElementById("ep").value;
     if(!pub) return toast("公開日時を入れてください");
     if(pub !== String(s.publishAt || "").slice(0, 16)){

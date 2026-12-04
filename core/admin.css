@@ -263,3 +263,18 @@
 .prog .opt-n b{min-width:0;margin:0 1px}
 .prog .opt-n+small{color:#888;font-size:11px}
 .donut.opt{color:#337ea9}.donut.opt small{font-size:16px;margin-left:2px}
+/* 対象の役職 */
+.tgt-pick{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}
+.tgt-pick>.chk{width:auto}
+.tgt-pick input[type=radio],.tgt-role input{width:auto;margin:0 4px 0 0}
+.tgt-roles{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tgt-roles[hidden]{display:none}
+.tgt-role{display:inline-flex;align-items:center;gap:4px;border:1px solid #ddd;border-radius:16px;padding:4px 10px;background:#fff;cursor:pointer;font-size:13px;margin:0}
+.tgt-role:has(input:checked){border-color:var(--red);background:#fdf2f1}
+.tgt-role small{color:#888;font-size:11px}
+.tgt-role.none small{color:#d9730d}
+.tgt-roles .field-note{flex-basis:100%;margin:2px 0 0}
+.inl-top{align-items:flex-start}
+.tgtr{display:inline-flex;align-items:center;gap:2px;font-size:11px;color:#9065b0;border:1px solid #9065b0;border-radius:8px;padding:0 6px;margin-right:4px}
+.tgtr .ic{width:11px;height:11px}
+.inl-top .tgt-pick{flex:1;min-width:260px}.inl-top>.inl-lb{padding-top:4px}
