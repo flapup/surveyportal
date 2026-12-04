@@ -563,6 +563,7 @@ function openSettingsMenu(ev){
   const item = (fn, icon, label, note) => `<button onclick="closeActMenu();${fn}()">${ic(icon)}${label}${note ? `<small>${note}</small>` : ""}</button>`;
   m.innerHTML = item("roleManager", "list", "役職の管理", "追加・名前の変更・使う／使わない・並び順")
     + item("reloadMaster", "refresh", "メンバー・班・役職をNotionから読み直す", "Notionで入会・退会・班替えをしたあとに（ふだんは1日1回、自動）")
+    + item("passwordModal", "lock", "合言葉の管理", "作る人の画面に入るときの合言葉を変える")
     + item("openSetup", "gear", "Notionとのつなぎ（初期設定）", "メンバーDBの項目を選び直す・連携キーを変える")
     + "<hr>"
     + item("copyAnswerUrl", "link", "回答する人の画面のURLをコピー", "メッセンジャーに流すURL")
@@ -573,6 +574,34 @@ function openSettingsMenu(ev){
   let left = Math.min(r.right - w, window.innerWidth - w - 8); if(left < 8) left = 8;
   let top = r.bottom + 4; if(top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
   m.style.left = left + "px"; m.style.top = top + "px";
+}
+/** 合言葉の管理：いまの合言葉を確かめてから、新しい合言葉に変える（Notionの設定ページの行を書き換える） */
+function passwordModal(){
+  modal(`<h3>${ic("lock")}合言葉の管理</h3>
+    <p class="muted" style="margin-top:0">作る人の画面に入るときの合言葉を変えます。変えたら、作る人みんなに新しい合言葉を伝えてください。</p>
+    <label>いまの合言葉</label><input id="pwCur" type="password" autocomplete="current-password">
+    <label>新しい合言葉 <span class="req">4文字以上</span></label><input id="pwNew" type="text" autocomplete="off">
+    <label>新しい合言葉（確認のため、もう一度）</label><input id="pwNew2" type="text" autocomplete="off">
+    <p id="pwErr" class="su-err"></p>
+    <button class="btn" id="pwBtn" onclick="doChangePassword()">変える</button> <button class="btn gray" onclick="closeModal()">やめる</button>`);
+}
+async function doChangePassword(){
+  const v = id => document.getElementById(id).value.trim();
+  const cur = v("pwCur"), nx = v("pwNew"), nx2 = v("pwNew2"), err = document.getElementById("pwErr");
+  err.textContent = "";
+  if(!cur){ err.textContent = "いまの合言葉を入れてください"; return; }
+  if(nx.length < 4){ err.textContent = "新しい合言葉は4文字以上にしてください"; return; }
+  if(nx !== nx2){ err.textContent = "新しい合言葉が、確認の欄と合っていません"; return; }
+  btnBusy(document.getElementById("pwBtn"), "変えています…");
+  try {
+    await call("apiChangePassword", cur, nx);
+    sessionStorage.setItem(PASS_KEY, nx);
+    closeModal();
+    toast("合言葉を変えました。作る人みんなに伝えてください");
+  } catch(e){
+    err.textContent = errMsg(e);
+    const b = document.getElementById("pwBtn"); if(b){ b.disabled = false; b.classList.remove("busy"); b.textContent = "変える"; }
+  }
 }
 /** 回答する人の画面（この画面と同じ場所の index）のURL */
 const answerUrl = () => new URL(SP.answerPath, location.href).href;
