@@ -128,6 +128,8 @@ function sheetOpen(lv, title, body, foot, onClose, menu){
   s.title = title; s.onClose = onClose || s.onClose; s.closing = false;
   const h0 = swap ? s.box.getBoundingClientRect().height : 0;
   if(!sameTitle) s.box.style.minHeight = ""; // しぼりこみで固定した高さは、別の画面に入れ替えたら外す（同じ画面の描き直しでは残す）
+  // 「保存しています…」のような読み込み中の1行に入れ替えるときは、元の高さのままにする（急に小さくなって見にくいため）
+  if(swap && h0 && /class="loading/.test(body) && body.length < 400) s.box.style.minHeight = h0 + "px";
   s.box.querySelector(".sh-title").innerHTML = title || "";
   const mb = s.box.querySelector(".sh-menu");
   if(menu){ mb.setAttribute("onclick", menu); mb.style.display = ""; } else { mb.removeAttribute("onclick"); mb.style.display = "none"; }
