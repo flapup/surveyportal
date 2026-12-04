@@ -124,8 +124,10 @@ function sheetOpen(lv, title, body, foot, onClose, menu){
     if(!lessMotion()){ ov.classList.add("in"); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.remove("in"))); }
   }
   const s = SH[lv];
+  const sameTitle = swap && s.title === title;
   s.title = title; s.onClose = onClose || s.onClose; s.closing = false;
   const h0 = swap ? s.box.getBoundingClientRect().height : 0;
+  if(!sameTitle) s.box.style.minHeight = ""; // しぼりこみで固定した高さは、別の画面に入れ替えたら外す（同じ画面の描き直しでは残す）
   s.box.querySelector(".sh-title").innerHTML = title || "";
   const mb = s.box.querySelector(".sh-menu");
   if(menu){ mb.setAttribute("onclick", menu); mb.style.display = ""; } else { mb.removeAttribute("onclick"); mb.style.display = "none"; }
@@ -258,3 +260,12 @@ function modal(html){
   sheetOpen(2, title, tmp.innerHTML, btns.join(" "));
 }
 function closeModal(){ sheetClose(2, false); }
+
+// しぼりこみの欄に触れたら、そのときのポップアップの高さで固定する（候補が減っても急に縮まないように）
+// 【理由】検索で候補が少なくなると、下から出ているポップアップが急に小さくなって見にくい（ひろみんの指摘）
+document.addEventListener("focusin", e => {
+  const el = e.target;
+  if(!el || el.tagName !== "INPUT" || !/しぼりこ|検索|探す/.test(el.placeholder || "")) return;
+  const box = el.closest(".sh"); if(!box || box.style.minHeight) return;
+  box.style.minHeight = box.getBoundingClientRect().height + "px";
+});
