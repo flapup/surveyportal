@@ -519,6 +519,7 @@ ${createFormHtml(true)}</div></details></div>`}
         <div class="tile tap" role="button" tabindex="0" onclick="openTileList('open')" onkeydown="if(event.key==='Enter')openTileList('open')"><div class="lb">${ic("inbox")}受付中のアンケート<span class="tile-go">一覧を見る${ic("forward")}</span></div><div class="num">${curOpen.length}<small>件</small></div><div class="sub">今期（${CUR_KI}期）の締め切り済み ${curClosedN}件</div></div>
         <div class="tile tap" role="button" tabindex="0" onclick="openTileList('notall')" onkeydown="if(event.key==='Enter')openTileList('notall')"><div class="lb">${ic("clock")}未回答者がいるアンケート<span class="tile-go">一覧を見る${ic("forward")}</span></div><div class="num">${notAll}<small>件</small></div><div class="sub">受付中 ${curOpen.length}件のうち</div></div>
       </div>
+      ${openMeterHtml()}
     </div></details></div>` : ""}
     ${isOn("open") ? `<div class="panel fold"><details ${showOpenList || pc ? "open" : ""} ontoggle="showOpenList=this.open;store.set(OPENLIST_KEY,this.open)"><summary><span class="sl">${ic("inbox")}受付中・公開待ちのアンケート<span class="cnt">（${kiName}・${list.filter(s => !isClosed(s)).length}件）</span></span></summary><div class="in">
 ${toolHtml("open")}
@@ -741,6 +742,29 @@ function updateList(){
 }
 const find = id => DATA.find(s => s.id === id);
 
+// ----- 同時に受付中にできる数（GASの 公開と締め切り.js の OPEN_LIMIT と同じ値） -----
+// 【理由】GASのトリガーは20個まで。受付中のアンケート1件につき1つ、定期チェックとNotionへの書き写しで2つ使うので、受付中は18件まで。
+//  上限を超えて公開すると回答を取りこぼすおそれがあるので、あと何件公開できるかを見せ、上限では公開・再開を止める。
+const OPEN_LIMIT = 18;
+const openAll = () => DATA.filter(s => s.status === "受付中").length;
+const openFull = () => openAll() >= OPEN_LIMIT;
+function openMeterHtml(){
+  const n = openAll(), left = Math.max(0, OPEN_LIMIT - n), pct = Math.min(100, n / OPEN_LIMIT * 100);
+  const lv = left === 0 ? " full" : left <= 3 ? " warn" : "";
+  const waiting = DATA.filter(s => s.status === "公開待ち").length;
+  return `<div class="omtr${lv}" title="Googleの決まりで、同時に受付中にできるアンケートは${OPEN_LIMIT}件までです（期・役職に関係なく数えます）">
+    <div class="omtr-h"><span>${ic("inbox")}同時に受付中にできるアンケート</span><b>${left === 0 ? "上限に達しています" : `あと${left}件`}</b></div>
+    <div class="omtr-bar"><span style="width:${pct}%"></span></div>
+    <div class="omtr-s">受付中 ${n} / ${OPEN_LIMIT}件（すべての期・役職）${waiting ? `・公開待ち ${waiting}件` : ""}${left === 0 ? "<br>新しく公開・再開するには、受付中のアンケートを1件締め切ってください。予約公開のアンケートは、枠が空くと15分以内に公開されます" : ""}</div>
+  </div>`;
+}
+function openFullModal(what){
+  modal(`<h3 style="margin-top:0">${ic("inbox")}受付中のアンケートが上限です</h3>
+    <p>同時に受付中にできるアンケートは${OPEN_LIMIT}件までです（いま${openAll()}件）。${esc(what)}には、受付中のアンケートを1件締め切ってください。</p>
+    <p class="muted">Googleの決まりで、1つのアプリが同時に見張れるフォームの数に上限があるためです。上限を超えると回答を取りこぼすおそれがあるので、公開できないようにしています。</p>
+    <button class="btn gray" onclick="closeModal()">閉じる</button>`);
+}
+
 // ----- 作成・公開・締め切り・再開・複製・削除 -----
 async function createSurvey(){
   if(missingItems().length){ checkReady(); return; }
@@ -750,12 +774,13 @@ async function createSurvey(){
     ki: Number(document.getElementById("kiSel").value) || CUR_KI, allowGuest: !!(document.getElementById("guest") || {}).checked,
     secret: !!(document.getElementById("secret") || {}).checked };
   if(p.deadline < todayStr()){ toast("締め切りは今日以降の日付にしてください"); return; }
+  if(openFull() && (!p.publishAt || new Date(p.publishAt) <= new Date()) && !confirm(`受付中のアンケートが上限（${OPEN_LIMIT}件）のため、すぐには公開できません。\n「公開待ち」で作成して、受付中のアンケートを締め切ってから公開しますか？`)) return;
   localStorage.setItem(AUTHOR_KEY, p.author);
   const btn = document.getElementById("createBtn"); btn.disabled = true;
   modal(`<h3 style="margin-top:0">作成中…</h3><div class="loading">Googleフォームを作成しています。30秒ほどお待ちください。</div>`);
   try {
     const r = await api("apiCreate", p);
-    doneModal("作成が完了しました", (r.status === "受付中" ? "受付を開始しました。" : "公開日時まで「公開待ち」になります。") + `（${p.ki}期のアンケートとして登録しました）`, r.editUrl);
+    doneModal("作成が完了しました", (r.status === "受付中" ? "受付を開始しました。" : r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。受付中のアンケートを締め切ってから「今すぐ公開」を押してください。` : "公開日時まで「公開待ち」になります。") + `（${p.ki}期のアンケートとして登録しました）`, r.editUrl);
     ["ttl", "dl", "pub", "unit"].forEach(k => { const el = document.getElementById(k); if(el) el.value = ""; });
     const gc = document.getElementById("guest"); if(gc) gc.checked = false;
     const ks = document.getElementById("kiSel"); if(ks) ks.value = CUR_KI;
@@ -807,6 +832,7 @@ async function runAction(label, fn, args){
 }
 function publishNow(id){
   const s = find(id);
+  if(openFull()) return openFullModal("公開する");
   if(confirm(`「${s.title}」を今すぐ公開しますか？\n公開した時点の在籍メンバーが対象になります。`)) runAction("公開", "apiPublishNow", [id]);
 }
 function closeSurvey(id){
@@ -815,6 +841,7 @@ function closeSurvey(id){
 }
 function reopen(id){
   const s = find(id);
+  if(openFull()) return openFullModal("受付を再開する");
   const cur = /T/.test(s.deadline) ? s.deadline.slice(0, 16) : s.deadline + "T23:59";
   const def = new Date(cur) > new Date() ? cur : "";
   modal(`<h3 style="margin-top:0">受付を再開</h3><p>${esc(s.title)}</p>
@@ -841,7 +868,7 @@ async function doDuplicate(id){
   modal(`<h3 style="margin-top:0">複製中…</h3><div class="loading">Googleフォームを複製しています。30秒ほどお待ちください。</div>`);
   try {
     const r = await api("apiDuplicate", id, p);
-    doneModal("複製が完了しました", `質問は元のアンケートから引き継いでいます。（${p.ki}期のアンケートとして登録しました）`, r.editUrl);
+    doneModal("複製が完了しました", `${r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。` : ""}質問は元のアンケートから引き継いでいます。（${p.ki}期のアンケートとして登録しました）`, r.editUrl);
     view = null; load();
   } catch(e){
     modal(`<h3 style="margin-top:0">複製できませんでした</h3><p>${esc(errMsg(e))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`);
