@@ -1025,7 +1025,7 @@ function openMeterHtml(){
   const lv = left === 0 ? " full" : left <= 3 ? " warn" : "";
   const waiting = DATA.filter(s => s.status === "公開待ち").length;
   return `<div class="omtr${lv}" title="Googleの決まりで、同時に受付中にできるアンケートは${OPEN_LIMIT}件までです（期・役職に関係なく数えます）">
-    <div class="omtr-h"><span>${ic("inbox")}同時に受付中にできるアンケート</span><b>${left === 0 ? "上限に達しています" : `あと${left}件`}</b></div>
+    <div class="omtr-h"><span>${ic("inbox")}残りの公開可能数</span><b>${left === 0 ? "上限に達しています" : `あと${left}件`}</b></div>
     <div class="omtr-bar"><span style="width:${pct}%"></span></div>
     <div class="omtr-s">受付中 ${n} / ${OPEN_LIMIT}件（すべての期・役職）${waiting ? `・公開待ち ${waiting}件` : ""}${left === 0 ? "<br>新しく公開・再開するには、受付中のアンケートを1件締め切ってください。予約公開のアンケートは、枠が空くと15分以内に公開されます" : ""}</div>
   </div>`;
