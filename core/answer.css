@@ -32,3 +32,11 @@ body.fp-open{overflow:hidden}
 /* 押すと回答が出るカード */
 .li.tap{cursor:pointer}
 .li.tap:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.combo input{padding-right:44px}
+.combo-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;background:transparent;border-radius:8px;color:#787774;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.combo-btn:hover{background:#f1f1ef}
+.combo-btn .ic{margin:0}
+.sugg li.grp{cursor:default;padding:8px 14px 4px;font-size:12px;font-weight:bold;color:#787774;background:#fafaf9;position:sticky;top:-6px}
+.sugg li.grp:hover{background:#fafaf9}
+.sugg li.sel{font-weight:bold}
