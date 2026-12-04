@@ -787,8 +787,8 @@ function renderList(){
 ${createFormHtml(true)}</div></details></div>`}
     ${isOn("dash") ? `<div class="panel fold dashfold"><details ${showDash || pc ? "open" : ""} ontoggle="showDash=this.open;store.set(DASH_KEY,this.open)"><summary><span class="sl">${ic("chart")}メンバー回答状況${tab === "all" ? "" : `<span class="cnt">（${tab === "none" ? "役職が未設定" : esc(roleName(tab))}）</span>`}</span></summary><div class="in">
       <div class="dash" style="margin-bottom:0">
-        <div class="tile tap" role="button" tabindex="0" onclick="openTileList('open')" onkeydown="if(event.key==='Enter')openTileList('open')"><div class="lb">${ic("inbox")}受付中のアンケート<span class="tile-go">一覧を見る${ic("forward")}</span></div><div class="num">${curOpen.length}<small>件</small></div><div class="sub">今期（${CUR_KI}期）の締め切り済み ${curClosedN}件</div></div>
-        <div class="tile tap" role="button" tabindex="0" onclick="openTileList('notall')" onkeydown="if(event.key==='Enter')openTileList('notall')"><div class="lb">${ic("clock")}未回答者がいるアンケート<span class="tile-go">一覧を見る${ic("forward")}</span></div><div class="num">${notAll}<small>件</small></div><div class="sub">受付中 ${curOpen.length}件のうち</div></div>
+        <div class="tile tap" role="button" tabindex="0" onclick="openTileList('open')" onkeydown="if(event.key==='Enter')openTileList('open')"><div class="lb">${ic("inbox")}受付中<span class="tile-go">一覧を見る${ic("forward")}</span></div><div class="num">${curOpen.length}<small>件</small></div><div class="sub">今期（${CUR_KI}期）の締め切り済み ${curClosedN}件</div></div>
+        <div class="tile tap" role="button" tabindex="0" onclick="openTileList('notall')" onkeydown="if(event.key==='Enter')openTileList('notall')"><div class="lb">${ic("clock")}未回答者あり<span class="tile-go">一覧を見る${ic("forward")}</span></div><div class="num">${notAll}<small>件</small></div><div class="sub">受付中 ${curOpen.length}件のうち</div></div>
       </div>
       ${openMeterHtml()}
     </div></details></div>` : ""}
