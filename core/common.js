@@ -108,7 +108,7 @@ function sheetOpen(lv, title, body, foot, onClose, menu){
   const cur = SH[lv];
   if(cur && cur.timer){ clearTimeout(cur.timer); cur.timer = null; }
   const swap = cur && cur.ov && cur.ov.isConnected;
-  if(swap && cur.title !== title) saveDraft(lv);
+  // 中身の入れ替え（保存中の表示など）では書きかけを残さない。残すのは人が閉じたときだけ
   const host = sheetHost(lv);
   if(!swap){
     host.innerHTML = `<div class="sh-ov lv${lv}"><div class="sh" role="dialog" aria-modal="true">
