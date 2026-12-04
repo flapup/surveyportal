@@ -1151,7 +1151,9 @@ function hwPickHtml(){
   return `<div class="hw-pick">
     <div><label>どの区分の班わけですか</label>
       <select onchange="hwSetKubun(this.value)">${opts}<option value="new" ${HW.kubun === "new" ? "selected" : ""}>＋ 新しい区分を作る</option></select>
-      ${HW.kubun !== "new" ? `<small class="field-note">${cnt ? `いまこの区分には ${cnt}班 あります。同じ班名は書き換え、CSVにない班はゴミ箱に移せます。` : "この区分にはまだ班がありません。"}</small>` : ""}</div>
+      ${HW.kubun !== "new" && (HW.info.pending || []).includes(HW.kubun) ? `<small class="field-note hw-pend">${ic("clock")}この区分の班わけは、いまNotionに書き写しているところです（アプリには反映済み）</small>` : ""}
+      ${HW.kubun !== "new" ? `<small class="field-note">${cnt ? `いまこの区分には ${cnt}班 あります。同じ班名は書き換え、CSVにない班はゴミ箱に移せます。` : "この区分にはまだ班がありません。"}
+        Notionで直接直したときは <a href="#" onclick="hwReload();return false;">Notionから読み直す</a></small>` : ""}</div>
     ${HW.kubun === "new" ? `<div class="hw-new"><div><label>区分の名前</label><input placeholder="例：30期A" value="${esc(HW.newName)}" oninput="HW.newName=this.value.trim()"></div>
       <div><label>適用開始日</label><input type="date" value="${esc(HW.newStart)}" onchange="HW.newStart=this.value"></div></div>` : ""}
     <div><label>班わけの作り方</label>
@@ -1164,6 +1166,12 @@ function hwPickHtml(){
     ${HW.mode === "edit" ? `<div><button class="btn gray" onclick="hwFromCurrent()">${ic("refresh")}いまの${esc(hwKubunName())}の班わけを読み込む</button>
       <small class="field-note">いまの班わけを案として出します。名前をタップして入れ替え、書き込み直せます。</small></div>` : ""}
   </div>`;
+}
+/** Notionで直接班を直したときに、シートをNotionの最新にしてから開き直す */
+async function hwReload(){
+  sheetOpen(1, `${ic("users")}班わけ`, `<div class="loading sh-loading">Notionから区分・班・メンバーを読み直しています…</div>`);
+  try { await api("apiReloadMaster"); } catch(e){ toast("読み直せませんでした：" + errMsg(e)); }
+  hanImport();
 }
 function hwSetKubun(v){ HW.kubun = v; HW.auto = null; if(HW.mode === "edit" && !(HW.info.hans[v] || []).length) HW.mode = "auto"; hwRender(); }
 function hwSetMode(m){ HW.mode = m; hwRender(); }
@@ -1363,7 +1371,7 @@ function hwConfirm(){
       ${hwNoHan().length ? `<li>班に入っていない在籍中の人が ${hwNoHan().length}名 います（アンケートでは「未所属」になります）</li>` : ""}
     </ul>
     ${old.length ? `<label class="hw-old"><input type="checkbox" id="hwRemove" checked> CSVになかった班（${old.map(h => esc(h.han)).join("、")}）をゴミ箱に移す</label>` : ""}
-    <p class="muted">これまでのアンケートの班は、公開したときのまま残ります。</p>
+    <p class="muted">アプリにはすぐ反映し、Notionの班には1分ほどで書き写します。これまでのアンケートの班は、公開したときのまま残ります。</p>
     <button class="btn" id="hwDo" onclick="hwWrite()">書き込む</button> <button class="btn gray" onclick="closeModal()">やめる</button>`);
 }
 async function hwWrite(){
@@ -1373,9 +1381,9 @@ async function hwWrite(){
   try {
     const r = await api("apiHanImport", kubun, HW.groups.map(g => ({ han: g.han, memberIds: g.ids, leaderId: g.leader || "" })), !!(rm && rm.checked));
     closeModal(); sheetClose(1);
-    toast(`${r.kubunName}の班わけを書き込みました（新しく ${r.created}・書き換え ${r.updated}${r.removed ? `・ゴミ箱へ ${r.removed}` : ""}）`);
+    toast(`${r.kubunName}の班わけを保存しました（${r.groups}班・班長 ${r.leaders}名）。Notionへは1分ほどで書き写します`);
   } catch(e){
-    modal(`<h3>書き込めませんでした</h3><p>${esc(errMsg(e))}</p><p class="muted">途中まで書き込んでいることがあります。もう一度「書き込む」を押すと、同じ班名は上書きされるので、そのままやり直せます。</p><button class="btn gray" onclick="hwConfirm()">戻る</button>`);
+    modal(`<h3>書き込めませんでした</h3><p>${esc(errMsg(e))}</p><p class="muted">もう一度「書き込む」を押すと、そのままやり直せます。</p><button class="btn gray" onclick="hwConfirm()">戻る</button>`);
   }
 }
 /** いまの区分の班わけを、そのまま読み込める形（班,名前）のCSVで書き出す */

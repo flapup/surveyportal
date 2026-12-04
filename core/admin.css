@@ -177,3 +177,5 @@
 .hw-info summary::-webkit-details-marker{display:none}
 .hw-info summary b::after{content:"　開く";font-weight:normal;font-size:12px;color:#888}
 .hw-info[open] summary b::after{content:"　閉じる"}
+.hw-pend{color:#d9730d}
+.hw-pend .ic{margin-right:4px}
