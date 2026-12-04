@@ -118,7 +118,8 @@ async function setupConnect(){
     SU.conn = await call("apiSetupConnect", setupKey(), tok);
     SU.hasToken = true;
     document.getElementById("suTok").value = "";
-    document.getElementById("suConn").textContent = "もう一度読み込む";
+    const cb = document.getElementById("suConn");
+    cb.textContent = "もう一度読み込む"; cb.classList.add("gray"); // つないだあとは控えめなボタンにする（次に押すのは「この内容で作る」）
     renderSetupStep2();
   } catch(e){ err.textContent = errMsg(e); document.getElementById("suConn").textContent = "つなぐ"; }
   SU.busy = false;
