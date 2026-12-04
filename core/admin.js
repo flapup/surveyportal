@@ -85,7 +85,7 @@ const shown = () => DATA.filter(s => inTab(s) && inKi(s));
 // ----- 入口（合言葉） -----
 function renderLogin(msg){
   document.getElementById("app").innerHTML = `<div class="hello">${esc(SP.adminTitle)}<small>合言葉を入れてください。</small></div>
-    <div class="panel"><input id="pw" type="password" placeholder="合言葉" onkeydown="if(event.key==='Enter')login()">
+    <div class="panel"><input id="pw" type="password" placeholder="合言葉" onkeydown="if(event.key==='Enter'&&!event.isComposing&&event.keyCode!==229)login()">
     ${msg ? `<p style="color:var(--red)">${esc(msg)}</p>` : ""}<button class="btn" id="loginBtn" onclick="login()">入る</button></div>`;
   document.getElementById("pw").focus();
 }

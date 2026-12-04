@@ -39,7 +39,7 @@ function showPick(ms){
       <div class="combo">
         <input id="whoQ" type="text" placeholder="例：やまだ・山田" autocomplete="off" autocapitalize="off" spellcheck="false"
           role="combobox" aria-expanded="false" aria-controls="whoList" aria-autocomplete="list"
-          oninput="whoInput()" onkeydown="whoKey(event)" onfocus="whoInput()" onclick="whoInput()">
+          oninput="whoInput()" onkeydown="whoKey(event)" oncompositionstart="WHO_IME=true" oncompositionend="setTimeout(()=>{WHO_IME=false},30)" onfocus="whoInput()" onclick="whoInput()">
         <button type="button" class="combo-btn" aria-label="名前の一覧を開く" onmousedown="event.preventDefault()" onclick="whoToggle()">${ic("down")}</button>
         <ul id="whoList" class="sugg" role="listbox" hidden></ul>
       </div>
@@ -98,7 +98,10 @@ function whoToggle(){
   document.getElementById("whoQ").focus();
   whoInput();
 }
+let WHO_IME = false; // 日本語入力の変換中か（変換を決める Enter で名前を選ばないため）
 function whoKey(e){
+  // 変換を決めるための Enter・矢印は、日本語入力に任せる（ここで名前を選ぶと「松本 裕美松本」のように文字が重なる）
+  if(e.isComposing || e.keyCode === 229 || WHO_IME) return;
   const list = document.getElementById("whoList");
   if(e.key === "ArrowDown" || e.key === "ArrowUp"){
     if(list.hidden || !WHO_HITS.length) return;
