@@ -269,3 +269,7 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--focus);b
 
 /* 見出しの件数（「（1件）」など）は途中で切らず、まとめて次の行に送る */
 .cnt{display:inline-block}
+
+/* 控えめなボタン（灰色）：主のボタンの横に並べる「もう一度読み込む」など */
+.btn.sub{background:#f1f1ef;color:#37352f;border:1px solid #e3e2e0}
+.btn.sub:hover{background:#e3e2e0}

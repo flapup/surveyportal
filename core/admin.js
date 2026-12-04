@@ -86,12 +86,20 @@ async function needSetup(){
   return false;
 }
 function setupKey(){ return SU.redo ? { pass: pass() } : { scriptId: SU.scriptId }; }
+let SU_ST = null; // 最後に確かめた初期設定の状態（ポップアップを閉じたあと開き直すため）
+/** 初期設定をポップアップで開く（共通ルールのポップアップ）。初回は後ろに案内だけを出しておく */
 function renderSetup(st, redo){
   closeModal(); closeActMenu();
-  SU = { redo: !!redo, hasToken: !!(st && st.hasToken), scriptId: (SU && SU.scriptId) || "", conn: null, props: null, member: {}, busy: false };
-  view = "setup";
-  document.getElementById("app").innerHTML = `<div class="hello">初期設定<small>Notionとつないで、アンケートに使うデータベースを用意します。Notionを手で作り込む必要はありません。</small></div>
-    <div class="panel setup">
+  SU_ST = st || SU_ST;
+  SU = { redo: !!redo, hasToken: !!(SU_ST && SU_ST.hasToken), scriptId: (SU && SU.scriptId) || "", conn: null, props: null, member: {}, busy: false };
+  if(!redo){
+    view = "setup";
+    document.getElementById("app").innerHTML = `<div class="hello">初期設定<small>Notionとつないで、アンケートに使うデータベースを用意します。</small></div>
+      <div class="empty">初期設定がまだ終わっていません。<br><br><button class="btn" onclick="renderSetup(null, false)">初期設定を開く</button></div>`;
+  }
+  sheetOpen(1, `${ic("gear")}初期設定`, `
+    <p class="muted" style="margin-top:0">Notionとつないで、アンケートに使うデータベースを用意します。Notionを手で作り込む必要はありません。</p>
+    <div class="setup">
       <h3>${ic("list")}1. Notionで準備すること</h3>
       <ol class="setup-ol">
         <li><a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener">Notionのインテグレーションの画面</a>で「新しいインテグレーション」を作り、「内部インテグレーションシークレット」（連携キー）をコピーする</li>
@@ -101,10 +109,14 @@ function renderSetup(st, redo){
       ${redo ? "" : `<label>スクリプトID（GASのエディタの「プロジェクトの設定」にあります）</label><input id="suSid" value="${esc(SU.scriptId)}" autocomplete="off">`}
       <label>Notionの連携キー</label><input id="suTok" type="password" autocomplete="off" placeholder="${SU.hasToken ? "登録済み（変えるときだけ入れる）" : "ntn_ で始まる文字"}">
       <p id="suErr1" class="su-err"></p>
-      <button class="btn" id="suConn" onclick="setupConnect()">つなぐ</button>
-      ${redo ? ` <button class="btn gray" onclick="view=null;load()">戻る</button>` : ""}
       <div id="suStep2"></div>
-    </div>`;
+    </div>`,
+    `<button class="btn" id="suConn" onclick="setupConnect()">つなぐ</button>`);
+}
+/** 初期設定のポップアップの下の帯（ボタン）を入れ替える */
+function setupFoot(html){
+  const f = document.querySelector("#sheet1 .sh-foot"); if(!f) return;
+  f.innerHTML = html; f.style.display = html ? "" : "none";
 }
 async function setupConnect(){
   if(SU.busy) return;
@@ -118,8 +130,8 @@ async function setupConnect(){
     SU.conn = await call("apiSetupConnect", setupKey(), tok);
     SU.hasToken = true;
     document.getElementById("suTok").value = "";
-    const cb = document.getElementById("suConn");
-    cb.textContent = "もう一度読み込む"; cb.classList.add("gray"); // つないだあとは控えめなボタンにする（次に押すのは「この内容で作る」）
+    // つないだあとは「もう一度読み込む」を控えめな灰色にし、次に押す「この内容で作る」を並べる
+    setupFoot(`<button class="btn sub" id="suConn" onclick="setupConnect()">もう一度読み込む</button> <button class="btn" id="suRun" onclick="setupRun()">この内容で作る</button>`);
     renderSetupStep2();
   } catch(e){ err.textContent = errMsg(e); document.getElementById("suConn").textContent = "つなぐ"; }
   SU.busy = false;
@@ -144,8 +156,7 @@ function renderSetupStep2(){
     ${settingsMade ? `<p class="muted">合言葉とエラー通知先は、Notionの設定ページで変えられます。</p>` : `
     <label>作る人の合言葉</label><input id="suPw" autocomplete="off" placeholder="作る人の画面に入るときの合言葉">
     <label>エラーが起きたときの連絡先（メール）</label><input id="suMail" type="email" value="${esc(c.me || "")}">`}
-    <p id="suErr2" class="su-err"></p>
-    <button class="btn" id="suRun" onclick="setupRun()">この内容で作る</button>`;
+    <p id="suErr2" class="su-err"></p>`;
   const db = document.getElementById("suDb").value;
   if(db) setupPickDb(db);
 }
@@ -206,13 +217,11 @@ async function setupRun(){
     const r = await call("apiSetupRun", setupKey(), cfg);
     sessionStorage.setItem(SETUP_OK_KEY, "1");
     if(cfg.password) sessionStorage.setItem(PASS_KEY, cfg.password);
-    view = "setup";
-    document.getElementById("app").innerHTML = `<div class="hello">初期設定が終わりました<small>Notionとドライブに、次のものを用意しました。</small></div>
-      <div class="panel setup">
-        <ul class="su-done">${r.made.map(m => `<li>${ic("check")}${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.label)}</a>` : esc(m.label)}</li>`).join("") || "<li>新しく作るものはありませんでした（メンバーDBのつなぎ直しだけ行いました）</li>"}</ul>
-        <p class="muted">作ったフォームは、ドライブの<a href="${esc(r.folderUrl)}" target="_blank" rel="noopener">「アンケート見える化」フォルダ</a>に入ります。役職は、作る人の画面の歯車 →「役職の管理」から足せます。</p>
-        <button class="btn" onclick="view=null;load()">作る人の画面に進む</button>
-      </div>`;
+    sheetOpen(1, `${ic("check")}初期設定が終わりました`, `
+      <p class="muted" style="margin-top:0">Notionとドライブに、次のものを用意しました。</p>
+      <ul class="su-done">${r.made.map(m => `<li>${ic("check")}${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.label)}</a>` : esc(m.label)}</li>`).join("") || "<li>新しく作るものはありませんでした（メンバーDBのつなぎ直しだけ行いました）</li>"}</ul>
+      <p class="muted">作ったフォームは、ドライブの<a href="${esc(r.folderUrl)}" target="_blank" rel="noopener">「アンケート見える化」フォルダ</a>に入ります。役職は、作る人の画面の歯車 →「役職の管理」から足せます。</p>`,
+      `<button class="btn" onclick="setupDone()">作る人の画面に進む</button>`, () => { view = null; load(); }); // ×で閉じても作る人の画面に進む
   } catch(e){
     err.textContent = errMsg(e);
     btn.textContent = "もう一度押す（続きから作ります）"; btn.disabled = false;
@@ -220,6 +229,8 @@ async function setupRun(){
   SU.busy = false;
 }
 function openSetup(){ renderSetup({ hasToken: true }, true); }
+/** 初期設定を終えて、作る人の画面に進む */
+function setupDone(){ sheetClose(1, false); } // 閉じると作る人の画面を読み込む（上の onClose）
 
 // ----- 一覧 -----
 async function load(){

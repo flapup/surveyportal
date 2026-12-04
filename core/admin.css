@@ -90,7 +90,7 @@
 .setup h3{font-size:15px;margin:18px 0 8px;display:flex;align-items:center;gap:6px}
 .setup > h3:first-child{margin-top:0}
 #suStep2 > h3:first-child{margin-top:22px}
-.setup h3 .ic{color:#888}
+.setup h3 .ic{color:var(--red)}
 .setup-ol{margin:0 0 4px;padding-left:1.4em;font-size:14px;line-height:1.7}
 .setup-ol a,.su-done a,.setup .muted a{color:var(--red)}
 .su-err{color:var(--red);font-size:13px;min-height:0;margin:6px 0}
