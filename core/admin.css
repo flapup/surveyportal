@@ -349,3 +349,24 @@
 .ra-rm{margin-right:auto}
 .btn.danger{background:var(--red);border-color:var(--red);color:#fff}
 .ra-tools{flex-wrap:wrap}.ra-tools a{white-space:nowrap}@media(max-width:600px){.ra-rm{flex-basis:100%;justify-content:center}}
+/* 未回答の班：班長を見出しに出し、メンバーは開くと出る */
+.ug.ug-fold{display:block;padding:0}
+.ug-fold>summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:10px 12px;cursor:pointer;list-style:none}
+.ug-fold>summary::-webkit-details-marker{display:none}
+.ug-fold>summary::before{content:"";width:7px;height:7px;border-right:2px solid #999;border-bottom:2px solid #999;transform:rotate(-45deg);transition:transform .15s;flex:none}
+.ug-fold[open]>summary::before{transform:rotate(45deg)}
+.ug-fold>summary small{font-weight:normal;color:#888;margin:0}
+.ug-ld{display:inline-flex;align-items:center;gap:2px;font-weight:normal;font-size:14px;color:#333;margin-left:auto}
+.ug-ld em{font-style:normal;font-size:11px;margin-left:6px;border-radius:3px;padding:0 5px}
+.ug-ld em.ok{color:#448361;background:#edf3ec}
+.ug-ld em.ng{color:var(--red);background:#fdf2f1}
+.ug-ld.none{font-size:12px;color:#d9730d}
+.ug-fold .ug-n{padding:0 12px 12px 29px}
+.ug-n span.lead{border-color:#f0c9a3;background:#fff8f0}
+.ug-tools{display:flex;justify-content:flex-end;gap:14px;font-size:12px;margin:-4px 0 6px}
+.ug-tools a{color:#666}
+.ug-ldn{display:block;font-size:11px;color:#888}
+@media(max-width:600px){.ug-ld{margin-left:0;flex-basis:100%;padding-left:17px}}
+.panel .ug-fold>summary::after{content:none !important;display:none !important}
+.panel .ug-fold>summary{font-size:inherit}
+.ug-fold .ug-n span .hw-lb{background:var(--focus);border:0;padding:0 5px;font-size:11px;color:#fff;border-radius:3px}

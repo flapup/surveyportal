@@ -1227,8 +1227,14 @@ async function openDetail(id, fresh){
 // ----- 回答一覧：未回答の一覧（班ごとにまとめる。開閉できる） -----
 let showUnans = true;
 /** 未回答の名前（「A07｜山田花子」の形）を班ごとにまとめて並べる。班ごとのアンケートは班名をそのまま並べる */
+/**
+ * 未回答の一覧。人ごとのアンケートは班ごとにまとめ、見出しに班長を出す。班のメンバーは開くと出る（最初は閉じる）。
+ * 【理由】班長に声をかけてもらうときに、だれが班長かがすぐ分かり、一覧が長くなりすぎないようにする（ひろみんの希望）。
+ */
 function unansHtml(m){
-  if(m.unit === "班ごと") return `<div class="names">${m.unanswered.map(n => `<span>${esc(n)}</span>`).join("")}</div>`;
+  const L = m.leaders || {};
+  const hanOf = s => String(s).replace(/班$/, "");
+  if(m.unit === "班ごと") return `<div class="names">${m.unanswered.map(n => { const ld = L[hanOf(n)]; return `<span>${esc(n)}${ld && ld.name ? `<small class="ug-ldn">班長 ${esc(ld.name)}</small>` : ""}</span>`; }).join("")}</div>`;
   const groups = {}, order = [];
   m.unanswered.forEach(label => {
     const i = label.indexOf("｜");
@@ -1238,8 +1244,13 @@ function unansHtml(m){
     groups[key].push(name);
   });
   order.sort((a, b) => a === "班なし" ? 1 : b === "班なし" ? -1 : a.localeCompare(b, "ja", { numeric: true }));
-  return `<p class="muted" style="margin-top:0">${order.length}班に未回答の方がいます（班の順）</p><div class="ugroups">` +
-    order.map(k => `<div class="ug"><div class="ug-h">${esc(k)}${k === "班なし" ? "" : "班"}<small>${groups[k].length}名</small></div><div class="ug-n">${groups[k].map(n => `<span>${esc(n)}</span>`).join("")}</div></div>`).join("") + `</div>`;
+  return `<p class="muted" style="margin-top:0">${order.length}班に未回答の方がいます（班の順）。班を押すと、未回答のメンバーが出ます</p>
+    <div class="ug-tools"><a href="#" onclick="document.querySelectorAll('.ug-fold').forEach(d=>d.open=true);return false;">すべて開く</a><a href="#" onclick="document.querySelectorAll('.ug-fold').forEach(d=>d.open=false);return false;">すべて閉じる</a></div>
+    <div class="ugroups">` +
+    order.map(k => { const ld = L[k];
+      return `<details class="ug ug-fold"><summary class="ug-h"><span class="ug-hn">${esc(k)}${k === "班なし" || k === "未所属" ? "" : "班"}</span><small>${groups[k].length}名</small>
+        ${ld && ld.name ? `<span class="ug-ld"><span class="hw-lb">班長</span>${esc(ld.name)}<em class="${ld.answered ? "ok" : "ng"}">${ld.answered ? "回答済み" : "未回答"}</em></span>` : k === "班なし" || k === "未所属" ? "" : '<span class="ug-ld none">班長なし</span>'}</summary>
+        <div class="ug-n">${groups[k].map(n => `<span class="${ld && ld.name === n ? "lead" : ""}">${ld && ld.name === n ? '<span class="hw-lb">班長</span>' : ""}${esc(n)}</span>`).join("")}</div></details>`; }).join("") + `</div>`;
 }
 function renderDetail(id){
   const s = find(id), m = SUM;
