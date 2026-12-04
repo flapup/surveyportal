@@ -189,9 +189,11 @@ function sub(s){
 }
 function render(){
   const list = DATA.filter(s => s.state !== "対象外（退会）");
-  const todo = list.filter(s => s.status === "受付中" && s.state === "未回答").sort(byDl);
+  // 回答が任意のアンケートは「まだ答えていない」に入れず、別の欄に出す。締め切り後に答えていなくても「未回答」にしない
+  const todo = list.filter(s => s.status === "受付中" && s.state === "未回答" && !s.optional).sort(byDl);
+  const opt = list.filter(s => s.status === "受付中" && s.state === "未回答" && s.optional).sort(byDl);
   const doneOpen = list.filter(s => s.status === "受付中" && s.state === "回答済み").sort(byAnsweredDesc);
-  const past = list.filter(s => s.status === "締め切り" && (s.state === "回答済み" || s.state === "未回答"));
+  const past = list.filter(s => s.status === "締め切り" && (s.state === "回答済み" || (s.state === "未回答" && !s.optional)));
   const pastMiss = past.filter(s => s.state === "未回答").length;
   const first = me().name.split(/[\s　]/)[0];
   // カード全体を押して開く（ボタンは置かない）。回答が見られるものは「回答を見る」（中に「修正する」）、非表示のものは「答え直す」
@@ -206,11 +208,12 @@ function render(){
   const pc = isPC();
   const on = k => !pc || k === aSec;          // PCは左のメニューで選んだ画面だけ出す
   const op = k => pc || foldOpen(k);           // PCは開いたまま出す
-  const secName = { todo: "まだ答えていないアンケート", done: "回答済み・締め切り前", past: "締め切り済み" }[aSec];
+  if(aSec === "opt" && !opt.length) aSec = "todo";
+  const secName = { todo: "まだ答えていないアンケート", opt: "答えてもいいアンケート", done: "回答済み・締め切り前", past: "締め切り済み" }[aSec];
   const side = pc ? `<aside class="adm-side">
       <div class="side-me"><b>${esc(me().name)}さん</b><small>あなたではない場合は <a href="#" onclick="changeMe();return false;">名前を選び直す</a></small></div>
       <nav class="side-nav">
-        ${[["todo", "pencil", "まだ答えていない", todo.length], ["done", "check", "回答済み・締め切り前", doneOpen.length], ["past", "lock", "締め切り済み", past.length]].map(x =>
+        ${[["todo", "pencil", "まだ答えていない", todo.length]].concat(opt.length ? [["opt", "comment", "答えてもいい（任意）", opt.length]] : [], [["done", "check", "回答済み・締め切り前", doneOpen.length], ["past", "lock", "締め切り済み", past.length]]).map(x =>
           `<button class="side-item${aSec === x[0] ? " on" : ""}" onclick="setASec('${x[0]}')">${ic(x[1])}<span>${x[2]}</span><small>${x[3]}</small></button>`).join("")}
       </nav>
     </aside>` : "";
@@ -224,6 +227,11 @@ function render(){
       <div class="acts">${go}</div></div>`).join("") + `</div>`
     : `<div class="empty">すべて回答済みです。ありがとうございます！</div>`;
   h += `</div></details></div>`; }
+  if(on("opt") && opt.length) h += `<div class="panel fold optsec"><details ${op("opt") ? "open" : ""} ontoggle="foldSet('opt',this.open)"><summary><span class="sl">${ic("comment")}答えてもいいアンケート<span class="cnt">（任意・${opt.length}件）</span></span></summary><div class="in">
+      <p class="sec-note">答えるかどうかは自由です。答えなくても「未回答」にはなりません。押すと回答のフォームが開きます</p><div class="list">${opt.map(s => `<div class="li r1 tap"${tapAttr(`answer('${s.id}')`)}>
+      <div class="t">${esc(s.title)}${sub(s)}</div>
+      <div class="dl">締め切り ${fmtDl(s.deadline)}${leftHtml(s.deadline)}</div>
+      <div class="acts">${go}</div></div>`).join("")}</div></div></details></div>`;
   if(pc && aSec === "done" && !doneOpen.length) h += `<div class="panel"><div class="empty">締め切り前で回答済みのアンケートはありません</div></div>`;
   if(pc && aSec === "past" && !past.length) h += `<div class="panel"><div class="empty">締め切り済みのアンケートはありません</div></div>`;
   if(on("done") && doneOpen.length) h += `<div class="panel fold done"><details ${op("done") ? "open" : ""} ontoggle="foldSet('done',this.open)"><summary><span class="sl">${ic("check")}回答済み・締め切り前<span class="cnt">（${doneOpen.length}件）</span></span></summary><div class="in">

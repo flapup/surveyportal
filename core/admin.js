@@ -331,6 +331,9 @@ function createFormHtml(withBtn){
         <div class="inl"><span class="inl-lb">${ic("lock")}回答の表示</span><label class="chk"><input type="checkbox" id="secret"> 回答を非表示にする（管理者だけ確認可能）</label></div>
       </div>
       <div class="form-grid">
+        <div class="inl"><span class="inl-lb">${ic("users")}回答の任意</span><label class="chk"><input type="checkbox" id="optional"> 回答は任意（全員が答えなくてよい）</label></div>
+      </div>
+      <div class="form-grid">
         <div class="inl inl-sel"><span class="inl-lb">期</span>${kiSelect("kiSel", CUR_KI)}</div>
       </div>
       <p id="needMsg" class="need">必要事項をすべて入力してください</p>
@@ -494,7 +497,7 @@ function renderList(){
   const cur = DATA.filter(s => inTab(s) && kiOf(s) === CUR_KI);
   const curOpen = DATA.filter(s => inTab(s) && s.status === "受付中");
   const curClosedN = cur.filter(isClosed).length;
-  const notAll = curOpen.filter(s => s.total > 0 && s.answered < s.total).length;
+  const notAll = curOpen.filter(s => !s.optional && s.total > 0 && s.answered < s.total).length;
   const o = (v, t, c) => `<option value="${v}" ${c === v ? "selected" : ""}>${t}</option>`;
   const tabName = tab === "all" ? "" : tab === "none" ? "役職が未設定の" : roleName(tab) + "の";
   const kiName = kiView === "all" ? "すべての期" : kiView + "期";
@@ -572,7 +575,7 @@ function actMenuItems(s){
   const items = [];
   if(s.status === "生成中" || s.status === "エラー") return [it("removeSurvey", ic("trash") + "削除", "danger")];
   if(s.status === "公開待ち") items.push(it("publishNow", ic("send") + "今すぐ公開"));
-  if(s.status === "受付中") items.push(it("copyRemind", ic("bell") + "リマインド文"));
+  if(s.status === "受付中" && !s.optional) items.push(it("copyRemind", ic("bell") + "リマインド文"));
   if((s.status === "受付中" || s.status === "公開待ち") && s.formUrl) items.push(it("formLinkModal", ic("link") + "フォームのURLをコピー"));
   if(s.status === "締め切り") items.push(it("reopen", ic("undo") + "受付を再開"));
   items.push(it("editSurvey", ic("pencil") + "編集"));
@@ -681,8 +684,8 @@ function rowHtml(s){
   const kiTag = kiView === "all" || kiOf(s) !== CUR_KI ? `<span class="ki">${kiOf(s)}期</span>` : "";
   return `<div class="li c adm ${isClosed(s) ? "closed" : ""}" role="button" tabindex="0" onclick="cardOpen(event,'${s.id}')" onkeydown="if(event.key==='Enter')cardOpen(event,'${s.id}')">
       <div class="tg">${tagHtml(s)}</div>
-      <div class="t">${esc(s.title)}<small>${kiTag}${tab === "all" && roleName(s.roleId) ? `<span class="role">${esc(roleName(s.roleId))}</span>` : ""}<span class="unit">${unitLabel(s.unit)}</span>${s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s.status === "公開待ち" && s.publishAt ? `<span class="meta">公開 ${fmt(s.publishAt)}</span>` : ""}${s.author ? `<span class="meta">作成 ${esc(s.author)}</span>` : ""}</small></div>
-      <div class="prog">${s.status === "公開待ち" || s.status === "生成中" ? '<span class="muted">公開前</span>' : `<span class="bar"><span style="width:${rate(s)}%"></span></span><b>${rate(s)}%</b><small>${s.answered} / ${s.total}${s.unit === "班ごと" ? "班" : "名"}${s.guest ? `＋リスト外${s.guest}` : ""}</small>`}</div>
+      <div class="t">${esc(s.title)}<small>${kiTag}${tab === "all" && roleName(s.roleId) ? `<span class="role">${esc(roleName(s.roleId))}</span>` : ""}<span class="unit">${unitLabel(s.unit)}</span>${s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s.optional ? '<span class="opt">回答は任意</span>' : ""}${s.status === "公開待ち" && s.publishAt ? `<span class="meta">公開 ${fmt(s.publishAt)}</span>` : ""}${s.author ? `<span class="meta">作成 ${esc(s.author)}</span>` : ""}</small></div>
+      <div class="prog">${s.status === "公開待ち" || s.status === "生成中" ? '<span class="muted">公開前</span>' : s.optional ? `<span class="opt-n">${ic("users")}回答 <b>${s.answered + (s.guest || 0)}</b>${s.unit === "班ごと" ? "班" : "名"}</span><small>任意のアンケート（回答率は出しません）</small>` : `<span class="bar"><span style="width:${rate(s)}%"></span></span><b>${rate(s)}%</b><small>${s.answered} / ${s.total}${s.unit === "班ごと" ? "班" : "名"}${s.guest ? `＋リスト外${s.guest}` : ""}</small>`}</div>
       <div class="dl">${fmtDl(s.deadline)}${s.status === "受付中" ? leftHtml(s.deadline) : ""}</div>
       <div class="acts">${actsHtml(s)}</div></div>`;
 }
@@ -772,7 +775,7 @@ async function createSurvey(){
     publishAt: document.getElementById("pub").value, unit: document.getElementById("unit").value,
     author: document.getElementById("author").value.trim(), roleId: document.getElementById("role").value,
     ki: Number(document.getElementById("kiSel").value) || CUR_KI, allowGuest: !!(document.getElementById("guest") || {}).checked,
-    secret: !!(document.getElementById("secret") || {}).checked };
+    secret: !!(document.getElementById("secret") || {}).checked, optional: !!(document.getElementById("optional") || {}).checked };
   if(p.deadline < todayStr()){ toast("締め切りは今日以降の日付にしてください"); return; }
   if(openFull() && (!p.publishAt || new Date(p.publishAt) <= new Date()) && !confirm(`受付中のアンケートが上限（${OPEN_LIMIT}件）のため、すぐには公開できません。\n「公開待ち」で作成して、受付中のアンケートを締め切ってから公開しますか？`)) return;
   localStorage.setItem(AUTHOR_KEY, p.author);
@@ -1021,11 +1024,13 @@ function renderDetail(id){
       <div class="dm"><span class="dm-l">締め切り</span><span class="dm-v">${fmtDl(m.deadline)}</span></div>
       <div class="dm"><span class="dm-l">役職</span><span class="dm-v">${rn ? esc(rn) : '<span class="muted">未設定</span>'}</span></div>
     </div>
-    <div class="panel" style="text-align:center"><div class="donut">${m.rate}%</div>
+    ${s && s.optional ? `<div class="panel" style="text-align:center"><div class="donut opt">${m.answered + (m.guest || 0)}<small>${unitW}</small></div>
+      <div class="muted">回答は任意のアンケートです。答えた${m.unit === "班ごと" ? "班" : "人"}の数だけを出しています${m.guest ? `（うちリスト外 ${m.guest}件）` : ""}</div></div>`
+    : `<div class="panel" style="text-align:center"><div class="donut">${m.rate}%</div>
       <div class="muted">${m.answered} / ${m.total}${unitW} 回答${m.guest ? `　＋ リスト外の回答 ${m.guest}件（回答率には入れていません）` : ""}</div>
-      <div class="bar" style="max-width:400px;margin:12px auto 0"><span style="width:${m.rate}%"></span></div></div>
-    <div class="panel fold unans"><details ${showUnans ? "open" : ""} ontoggle="showUnans=this.open"><summary><span>${ic("users")}未回答の${m.unit === "班ごと" ? "班" : "方"}<span class="cnt">（${m.unanswered.length}${unitW}）</span></span></summary><div class="in">
-      ${m.unanswered.length ? unansHtml(m) + `<button class="btn" onclick="remindModal(remindText(SUM.title, SUM.deadline, SUM.unanswered, SUM.unit))">${ic("bell")}リマインド文を作る</button>` : `<div class="empty">全員回答済みです！</div>`}</div></details></div>
+      <div class="bar" style="max-width:400px;margin:12px auto 0"><span style="width:${m.rate}%"></span></div></div>`}
+    ${s && s.optional ? "" : `<div class="panel fold unans"><details ${showUnans ? "open" : ""} ontoggle="showUnans=this.open"><summary><span>${ic("users")}未回答の${m.unit === "班ごと" ? "班" : "方"}<span class="cnt">（${m.unanswered.length}${unitW}）</span></span></summary><div class="in">
+      ${m.unanswered.length ? unansHtml(m) + `<button class="btn" onclick="remindModal(remindText(SUM.title, SUM.deadline, SUM.unanswered, SUM.unit))">${ic("bell")}リマインド文を作る</button>` : `<div class="empty">全員回答済みです！</div>`}</div></details></div>`}
     <div class="panel"><h2>回答の集計（${m.answered}${unitW}）</h2>
       ${m.questions.length ? "" : `<div class="empty">お名前以外の質問がまだありません。フォームの編集画面から質問を足してください。</div>`}
       ${qHtml ? `<div class="sum">${qHtml}</div>` : ""}${tHtml}
@@ -1056,6 +1061,9 @@ function editSurvey(id){
     <label>${ic("lock")}回答の表示</label>
     <label class="chk"><input type="checkbox" id="es" ${s.secret ? "checked" : ""}> 回答を非表示にする（管理者だけ確認可能）</label>
     <p class="muted">オンにすると、回答する人の画面で「回答を見る」「修正する」が出なくなり、自分の答えも他の人の答えも見られなくなります。直したい人は「答え直す」で最初から送り直します。いつでも切り替えられます。</p>
+    <label>${ic("users")}回答の任意</label>
+    <label class="chk"><input type="checkbox" id="eo" ${s.optional ? "checked" : ""}> 回答は任意（全員が答えなくてよい）</label>
+    <p class="muted">オンにすると、回答率・未回答の一覧・リマインド文を出さず、「回答 ○名」と集計だけを出します。回答する人の画面では「答えてもいいアンケート」の欄に出て、答えなくても「未回答」になりません。いつでも切り替えられます。</p>
     <button class="btn" onclick="doEdit('${id}')">保存する</button> <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
 }
 /** 回答の公開・非公開を切り替える（その他メニューから） */
@@ -1082,7 +1090,7 @@ async function doToggleSecret(id, toSecret){
 /** 編集の内容をサーバーに送る */
 async function doEdit(id){
   const s = find(id);
-  const p = { roleId: document.getElementById("er").value, ki: Number(document.getElementById("ek").value) || kiOf(s), secret: document.getElementById("es").checked };
+  const p = { roleId: document.getElementById("er").value, ki: Number(document.getElementById("ek").value) || kiOf(s), secret: document.getElementById("es").checked, optional: document.getElementById("eo").checked };
   if(s.status === "公開待ち"){
     p.unit = document.getElementById("eu").value; p.allowGuest = document.getElementById("eg").checked;
     const pub = document.getElementById("ep").value;
@@ -1670,7 +1678,7 @@ let TILE_KIND = null, TILE_BACK = null;
 function openTileList(kind){
   TILE_KIND = kind;
   const open = DATA.filter(s => inTab(s) && s.status === "受付中");
-  const rows = (kind === "notall" ? open.filter(s => s.total > 0 && s.answered < s.total) : open)
+  const rows = (kind === "notall" ? open.filter(s => !s.optional && s.total > 0 && s.answered < s.total) : open)
     .slice().sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
   const title = kind === "notall" ? `${ic("clock")}未回答者がいるアンケート` : `${ic("inbox")}受付中のアンケート`;
   const note = kind === "notall" ? "まだ全員が答えていない受付中のアンケートです。締め切りが近い順に並んでいます。" : "いま回答を受け付けているアンケートです。締め切りが近い順に並んでいます。";
