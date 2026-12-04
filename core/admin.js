@@ -611,7 +611,10 @@ function openSettingsMenu(ev){
   const m = document.createElement("div");
   m.id = "actMenu"; m.className = "actmenu setmenu"; m.dataset.id = "__settings";
   const item = (fn, icon, label, note) => `<button onclick="closeActMenu();${fn}()">${ic(icon)}${label}${note ? `<small>${note}</small>` : ""}</button>`;
-  m.innerHTML = item("roleManager", "list", "役職の管理", "追加・名前の変更・使う／使わない・並び順")
+  m.innerHTML = !pass() ? item("copyAnswerUrl", "link", "回答する人の画面のURLをコピー", "メッセンジャーに流すURL")
+      + (SP.guideUrl ? item("openGuide", "book", "使い方ガイドを開く", "") : "")
+      + `<p class="muted" style="margin:6px 14px 8px;font-size:12px">ほかの設定は、合言葉を入れて入ったあとに使えます</p>`
+    : item("roleManager", "list", "役職の管理", "追加・名前の変更・使う／使わない・並び順")
     + item("reloadMaster", "refresh", "メンバー・班・役職をNotionから読み直す", "Notionで入会・退会・班替えをしたあとに（ふだんは1日1回、自動）")
     + item("passwordModal", "lock", "合言葉の管理", "作る人の画面に入るときの合言葉を変える")
     + item("openSetup", "gear", "Notionとのつなぎ（初期設定）", "メンバーDBの項目を選び直す・連携キーを変える")

@@ -302,5 +302,6 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--focus);b
   .adm-main .panel.fold > details > summary,.adm-main .panel.past > details > summary{cursor:default;pointer-events:none}
   header .hdr-set{display:flex;align-items:center;gap:6px;margin-left:auto;background:#fff;color:#37352f;border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}
   header .hdr-set .ic{width:16px;height:16px;margin:0}
-  body.pc-layout header .center{display:none}
-  body.pc-layout header{padding-left:24px;padding-right:24px}
+  /* 上の帯は、入る前（合言葉・名前を選ぶ画面）と入ったあとで同じ形にする */
+  header .center{display:none}
+  header{padding-left:24px !important;padding-right:24px !important}
