@@ -338,7 +338,7 @@ function addRoleModal(from){
   modal(`<h3 style="margin-top:0">${ic("plus")}新しい役職を追加</h3>
     <label>役職名 <span class="req">必須</span></label><input id="nrName" placeholder="例：実行委員" maxlength="40">
     <label>登録する人</label><input id="nrBy" placeholder="お名前" value="${esc(by)}">
-    <p class="muted">同じ名前の役職がすでにあるときは、追加せずにお知らせします。「使わない」にしている役職と同じ名前なら、その役職を「使う」に戻します。使い終わった役職は、画面の下の「役職の管理」で「使わない」にできます。</p>
+    <p class="muted">同じ名前の役職がすでにあるときは、追加せずにお知らせします。「使わない」にしている役職と同じ名前なら、その役職を「使う」に戻します。使い終わった役職は、上の歯車 →「役職の管理」で「使わない」にできます。</p>
     ${activeRoles().length ? `<p class="muted">いまある役職：${activeRoles().map(r => esc(r.name)).join("、")}</p>` : ""}
     <button class="btn" onclick="doAddRole('${from}')">追加する</button> <button class="btn gray" onclick="${from === "manage" ? "roleManager()" : "closeModal()"}">キャンセル</button>`);
   setTimeout(() => { const el = document.getElementById("nrName"); if(el) el.focus(); }, 50);
