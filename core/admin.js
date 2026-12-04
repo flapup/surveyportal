@@ -774,13 +774,17 @@ function doneModal(title, note, url){
 }
 let formWin = null, formTimer = null;
 function openFormWin(url){
-  const w = Math.min(900, Math.round(screen.availWidth * 0.6)), h = Math.round(screen.availHeight * 0.9);
-  const left = screen.availWidth - w, top = 0;
+  // 画面の右半分に、上から下までいっぱいに出す（左半分にこの画面が見えたまま編集できるように）。
+  // Googleフォームの編集画面はほかのページに埋め込めないため、右からスライドするパネルではなく別ウィンドウにしている
+  const sx = screen.availLeft || 0, sy = screen.availTop || 0;
+  const w = Math.round(screen.availWidth / 2), h = screen.availHeight;
+  const left = sx + screen.availWidth - w, top = sy;
   formWin = window.open(url, "surveyFormEdit", `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
   if(!formWin){ window.open(url, "_blank"); return; }
+  try { formWin.moveTo(left, top); formWin.resizeTo(w, h); } catch(e){} // 前に開いたウィンドウが残っているときも右半分にそろえる
   formWin.focus();
   modal(`<h3 style="margin-top:0">${ic("file")}フォームを編集中</h3>
-    <p>横に開いたウィンドウで質問を足してください。<b>終わったらそのウィンドウを閉じる</b>と、この画面に戻ります。</p>
+    <p>画面の右半分に開いたウィンドウで、質問を足してください。<b>終わったらそのウィンドウを閉じる</b>と、この画面に戻ります。</p>
     <p class="muted">Googleフォームは自動で保存されるので、保存ボタンはありません。</p>
     <button class="btn gray" onclick="formWin && formWin.focus()">編集ウィンドウを前に出す</button>
     <button class="btn" onclick="finishFormEdit()">編集を終える</button>`);
