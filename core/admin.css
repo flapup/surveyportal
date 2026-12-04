@@ -291,3 +291,13 @@
 .ra-mem .hw-chip{cursor:default}
 .ra-copy{margin-top:14px;padding-top:10px;border-top:1px solid #eee}
 @media(max-width:600px){.ra-row{flex-direction:column;gap:6px}.ra-role{width:auto}}
+.ra-notion{margin-left:auto;font-size:13px;display:inline-flex;align-items:center;gap:4px;color:#666}
+.ra-row{align-items:center}
+.ra-edit{flex:none}
+.ra-q{width:100%;box-sizing:border-box;margin:0 0 8px}
+.ra-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:50vh;overflow:auto;padding:2px}
+.ra-opt{display:flex;align-items:center;gap:6px;border:1px solid #e3e3e3;border-radius:6px;padding:6px 10px;margin:0;cursor:pointer;font-size:13px;background:#fff}
+.ra-opt input{width:auto;margin:0}
+.ra-opt:has(input:checked){border-color:var(--red);background:#fdf2f1}
+.ra-gap{margin:0}
+@media(max-width:600px){.ra-row{align-items:stretch}.ra-edit{align-self:flex-start}}

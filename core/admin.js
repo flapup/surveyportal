@@ -400,13 +400,39 @@ function roleAssignRender(){
   const nm = id => { const m = RA.members[id]; return m ? (m.active ? esc(m.name) : `<span class="muted">${esc(m.name)}（退会）</span>`) : '<span class="muted">（不明）</span>'; };
   const prev = RA.rows.filter(r => r.ki === RA_KI - 1).length;
   const body = `<div class="ra-bar"><label>期</label><select onchange="RA_KI=Number(this.value);roleAssignRender()">${kis.map(k => `<option value="${k}" ${k === RA_KI ? "selected" : ""}>${k}期${k === RA.ki ? "（今期）" : k === RA.ki + 1 ? "（次の期）" : ""}</option>`).join("")}</select>
-      ${RA.dbUrl ? `<a class="btn gray sm" href="${esc(RA.dbUrl)}" target="_blank" rel="noopener">${ic("link")}Notionで担当をつなぐ</a>` : ""}</div>
-    <p class="muted">${RA_KI}期に、だれがどの役職かの一覧です。つなぎ直しはNotionの「役職の担当」DBで行い、終わったらこの画面を開き直してください。役職でしぼったアンケートは、そのアンケートの期の担当で対象者が決まります。</p>
+      ${RA.dbUrl ? `<a class="ra-notion" href="${esc(RA.dbUrl)}" target="_blank" rel="noopener">${ic("link")}Notionで開く</a>` : ""}</div>
+    <p class="muted">${RA_KI}期に、だれがどの役職かの一覧です。「担当を選ぶ」でメンバーを選ぶと、Notionの「役職の担当」DBにも書き込みます。役職でしぼったアンケートは、そのアンケートの期の担当で対象者が決まります。</p>
     <div class="ra-list">${rs.map(r => { const ids = rows.filter(x => x.roleId === r.id).flatMap(x => x.memberIds);
-      return `<div class="ra-row"><div class="ra-role">${esc(r.name)}<small>${ids.length}名</small></div><div class="ra-mem">${ids.length ? ids.map(id => `<span class="hw-chip">${nm(id)}</span>`).join("") : `<span class="muted">${RA_KI}期の担当がまだありません</span>`}</div></div>`; }).join("") || '<div class="empty">役職がまだありません</div>'}</div>
+      return `<div class="ra-row"><div class="ra-role">${esc(r.name)}<small>${ids.length}名</small></div><div class="ra-mem">${ids.length ? ids.map(id => `<span class="hw-chip">${nm(id)}</span>`).join("") : `<span class="muted">${RA_KI}期の担当がまだありません</span>`}</div><button class="mini gray ra-edit" onclick="raPick('${r.id}')">${ic("pencil")}担当を選ぶ</button></div>`; }).join("") || '<div class="empty">役職がまだありません</div>'}</div>
     ${prev ? `<div class="ra-copy"><p class="muted">${RA_KI - 1}期の担当をそのまま${RA_KI}期に写せます。${RA_KI}期にすでにある役職はそのままにします。写したあと、替わった人だけNotionで直してください。</p>
       <button class="btn gray" id="raCopy" onclick="roleAssignCopy(${RA_KI - 1}, ${RA_KI})">${ic("copy")}${RA_KI - 1}期の担当を${RA_KI}期に写す</button></div>` : ""}`;
   sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, body, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
+}
+/** 担当を選ぶ（メンバーにチェックを付けて保存。Notionの「役職の担当」DBにも書く） */
+let RA_SEL = null;
+function raPick(roleId){
+  const cur = RA.rows.filter(x => x.ki === RA_KI && x.roleId === roleId).flatMap(x => x.memberIds);
+  RA_SEL = { roleId, ids: new Set(cur) };
+  const ms = Object.entries(RA.members).filter(([id, m]) => m.active || RA_SEL.ids.has(id))
+    .sort((a, b) => (RA_SEL.ids.has(b[0]) - RA_SEL.ids.has(a[0])) || String(a[1].kana || a[1].name).localeCompare(String(b[1].kana || b[1].name), "ja"));
+  modal(`<h3>${ic("users")}${RA_KI}期 ${esc(roleName(roleId))}の担当</h3>
+    <p class="muted">担当する人にチェックを付けて「保存する」を押してください。いま <b id="raN">${RA_SEL.ids.size}</b>名を選んでいます。</p>
+    ${ms.length > 8 ? `<input class="ra-q" placeholder="名前・ふりがなでしぼりこむ" oninput="raFilter(this.value)">` : ""}
+    <div class="ra-pick">${ms.map(([id, m]) => `<label class="ra-opt" data-k="${esc(hwKey(m.name) + " " + hwHira(m.kana || ""))}"><input type="checkbox" value="${id}" ${RA_SEL.ids.has(id) ? "checked" : ""} onchange="raToggle(this)"><span>${esc(m.name)}${m.active ? "" : '<small class="muted">（退会）</small>'}</span></label>`).join("") || '<div class="empty">在籍中のメンバーがいません</div>'}</div>
+    <p class="ra-gap"></p>
+    <button class="btn" id="raSave" onclick="raSave()">保存する</button> <button class="btn gray" onclick="closeModal()">やめる</button>`);
+}
+function raToggle(el){ if(el.checked) RA_SEL.ids.add(el.value); else RA_SEL.ids.delete(el.value); const n = document.getElementById("raN"); if(n) n.textContent = RA_SEL.ids.size; }
+/** しぼりこみは打つたびに作り直さず、表示だけ切り替える（日本語の変換が途切れないように） */
+function raFilter(v){ const k = hwKey(v), h = hwHira(v); document.querySelectorAll(".ra-opt").forEach(el => { const d = el.dataset.k; el.style.display = !k || d.includes(k) || (h && d.includes(h)) ? "" : "none"; }); }
+async function raSave(){
+  btnBusy(document.getElementById("raSave"), "保存しています…");
+  try {
+    RA = await api("apiSetRoleAssign", RA_KI, RA_SEL.roleId, [...RA_SEL.ids]);
+    closeModal(); toast(`${RA_KI}期 ${roleName(RA_SEL.roleId)}の担当を${RA_SEL.ids.size}名にしました`);
+    try { ROLES = await api("apiRoles"); store.set(ROLES_KEY, ROLES); } catch(e){}
+    roleAssignRender();
+  } catch(e){ toast("保存できませんでした：" + errMsg(e)); const b = document.getElementById("raSave"); if(b){ b.disabled = false; b.textContent = "保存する"; } }
 }
 async function roleAssignCopy(from, to){
   btnBusy(document.getElementById("raCopy"), "写しています…");
