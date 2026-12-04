@@ -322,3 +322,26 @@
 .rg-tab.on small{color:#fde}
 .rg-now{display:flex;align-items:center;gap:6px;font-size:13px;color:#555;margin:0 0 8px}
 .rg-also{display:block;font-size:10px;color:#9065b0}
+/* 役職の担当：役職ごとに開け閉め */
+.ra-tools{display:flex;justify-content:flex-end;gap:14px;font-size:12px;margin:0 0 6px}
+.ra-tools a{color:#666}
+.ra-fold{background:#fff;border:1px solid #e3e3e3;border-radius:8px}
+.ra-fold>summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;cursor:pointer;list-style:none}
+.ra-fold>summary::-webkit-details-marker{display:none}
+.ra-fold>summary::before{content:"";width:7px;height:7px;border-right:2px solid #999;border-bottom:2px solid #999;transform:rotate(-45deg);transition:transform .15s;flex:none;margin-right:2px}
+.ra-fold[open]>summary::before{transform:rotate(45deg)}
+.ra-sn{font-weight:bold;font-size:14px}
+.ra-sc{font-size:12px;color:#888}
+.ra-sp{flex-basis:100%;font-size:12px;color:#555;padding-left:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ra-sp.none{color:#d9730d}
+.ra-fold[open]>summary .ra-sp{display:none}
+.ra-fb{padding:0 14px 12px 33px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.ra-fold.ra-grp{background:#fbf9fd;border-color:#e0d5ea}
+.ra-gb{padding-left:14px}
+.ra-kids{display:flex;flex-direction:column;gap:6px;align-self:stretch}
+.ra-fold.ra-kid{margin-left:0}
+.ra-own{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* 名前は役職名の横に並べる（入りきらない分は「…」） */
+.ra-fold>summary{flex-wrap:nowrap}
+.ra-sn,.ra-sc{flex:none}
+.ra-sp{flex:1 1 auto;flex-basis:auto;min-width:0;padding-left:4px}

@@ -405,12 +405,39 @@ function roleAssignRender(){
   const body = `<div class="ra-bar"><label>期</label><select onchange="RA_KI=Number(this.value);roleAssignRender()">${kis.map(k => `<option value="${k}" ${k === RA_KI ? "selected" : ""}>${k}期${k === RA.ki ? "（今期）" : k === RA.ki + 1 ? "（次の期）" : ""}</option>`).join("")}</select>
       <span class="ra-links"><a href="#" onclick="roleAssignReload();return false;">${ic("refresh")}Notionから読み直す</a>${RA.dbUrl ? `<a href="${esc(RA.dbUrl)}" target="_blank" rel="noopener">${ic("link")}Notionで開く</a>` : ""}</span></div>
     <p class="muted">${RA_KI}期に、だれがどの役職かの一覧です。「担当を選ぶ」でメンバーを選ぶと、すぐに保存され、Notionの「役職の担当」DBにも1分ほどで書き写します。役職でしぼったアンケートは、そのアンケートの期の担当で対象者が決まります。</p>
-    <div class="ra-list">${rs.map(r => { const ids = rows.filter(x => x.roleId === r.id).flatMap(x => x.memberIds);
-      const kid = r.parentId && rs.some(p => p.id === r.parentId), grp = rs.some(c => c.parentId === r.id);
-      return `<div class="ra-row${kid ? " ra-kid" : ""}${grp ? " ra-grp" : ""}"><div class="ra-role">${kid ? '<span class="rm-l">└</span>' : ""}${esc(r.name)}<small>${grp ? `中の役職 ${rs.filter(c => c.parentId === r.id).length}つ・${new Set(rows.filter(x => rs.some(c => c.parentId === r.id && c.id === x.roleId)).flatMap(x => x.memberIds).concat(ids)).size}名` : ids.length + "名"}</small></div><div class="ra-mem">${ids.length ? ids.map(id => `<span class="hw-chip">${nm(id)}</span>`).join("") : grp ? `<span class="muted">右のボタンで、中の役職ごとの担当をまとめて選べます</span>` : `<span class="muted">${RA_KI}期の担当がまだありません</span>`}</div>${grp ? `<button class="mini ra-edit" onclick="raPickGroup('${r.id}')">${ic("pencil")}中の役職の担当を選ぶ</button>` : `<button class="mini gray ra-edit" onclick="raPick('${r.id}')">${ic("pencil")}担当を選ぶ</button>`}</div>`; }).join("") || '<div class="empty">役職がまだありません</div>'}</div>
+    <div class="ra-tools"><a href="#" onclick="raFoldAll(true);return false;">すべて開く</a><a href="#" onclick="raFoldAll(false);return false;">すべて閉じる</a></div>
+    <div class="ra-list">${raListHtml(rs, rows, nm)}</div>
     ${prev ? `<div class="ra-copy"><p class="muted">${RA_KI - 1}期の担当をそのまま${RA_KI}期に写せます。${RA_KI}期にすでにある役職はそのままにします。写したあと、替わった人だけNotionで直してください。</p>
       <button class="btn gray" id="raCopy" onclick="roleAssignCopy(${RA_KI - 1}, ${RA_KI})">${ic("copy")}${RA_KI - 1}期の担当を${RA_KI}期に写す</button></div>` : ""}`;
   sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, body, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
+}
+/**
+ * 役職の担当の一覧。役職ごとに開け閉めできる（見出しに人数と名前の一部を出す）。まとまりは、開くと中の役職が並ぶ。
+ * 開いた役職はその端末に覚えておく。最初は閉じておく。
+ * 【理由】役職が増えると一覧が長くなり、目当ての役職を探しにくい（ひろみんの指摘）。
+ */
+const RA_OPEN_KEY = "spRaOpen";
+const raOpenSet = () => { try { return new Set(JSON.parse(localStorage.getItem(RA_OPEN_KEY) || "[]")); } catch(e){ return new Set(); } };
+function raFoldSet(id, open){ const st = raOpenSet(); if(open) st.add(id); else st.delete(id); try { localStorage.setItem(RA_OPEN_KEY, JSON.stringify([...st])); } catch(e){} }
+function raFoldAll(open){ document.querySelectorAll(".ra-fold").forEach(d => { d.open = open; raFoldSet(d.dataset.id, open); }); }
+function raListHtml(rs, rows, nm){
+  const st = raOpenSet();
+  const idsOf = id => rows.filter(x => x.roleId === id).flatMap(x => x.memberIds);
+  const peek = ids => ids.length ? ids.slice(0, 3).map(id => (RA.members[id] || {}).name || "").join("・") + (ids.length > 3 ? ` ほか${ids.length - 3}名` : "") : "担当なし";
+  const one = (r, kid) => { const ids = idsOf(r.id);
+    return `<details class="ra-fold${kid ? " ra-kid" : ""}" data-id="${r.id}" ${st.has(r.id) ? "open" : ""} ontoggle="raFoldSet('${r.id}', this.open)">
+      <summary><span class="ra-sn">${esc(r.name)}</span><span class="ra-sc">${ids.length}名</span><span class="ra-sp${ids.length ? "" : " none"}">${esc(peek(ids))}</span></summary>
+      <div class="ra-fb"><div class="ra-mem">${ids.length ? ids.map(id => `<span class="hw-chip">${nm(id)}</span>`).join("") : `<span class="muted">${RA_KI}期の担当がまだありません</span>`}</div>
+        <button class="mini gray ra-edit" onclick="raPick('${r.id}')">${ic("pencil")}担当を選ぶ</button></div></details>`; };
+  return roleTree(rs).map(g => {
+    if(!g.kids.length) return one(g.r, false);
+    const own = idsOf(g.r.id), all = new Set(own.concat(g.kids.flatMap(k => idsOf(k.id))));
+    return `<details class="ra-fold ra-grp" data-id="${g.r.id}" ${st.has(g.r.id) ? "open" : ""} ontoggle="raFoldSet('${g.r.id}', this.open)">
+      <summary><span class="ra-sn">${esc(g.r.name)}</span><span class="ra-sc">中の役職 ${g.kids.length}つ・${all.size}名</span><span class="ra-sp">${esc(g.kids.map(k => `${k.name} ${idsOf(k.id).length}`).join("／"))}</span></summary>
+      <div class="ra-fb ra-gb"><button class="mini ra-edit" onclick="raPickGroup('${g.r.id}')">${ic("pencil")}中の役職の担当をまとめて選ぶ</button>
+        ${own.length ? `<div class="ra-own"><small class="muted">${esc(g.r.name)}自身の担当：</small>${own.map(id => `<span class="hw-chip">${nm(id)}</span>`).join("")}</div>` : ""}
+        <div class="ra-kids">${g.kids.map(k => one(k, true)).join("")}</div></div></details>`;
+  }).join("") || '<div class="empty">役職がまだありません</div>';
 }
 /** 担当を選ぶ（メンバーにチェックを付けて保存。Notionの「役職の担当」DBにも書く） */
 let RA_SEL = null;
@@ -465,7 +492,7 @@ async function raGroupSave(){
   try {
     RA = await api("apiSetRoleAssignMany", RA_KI, RG.kids.map(id => ({ roleId: id, memberIds: [...RG.sel[id]] })));
     closeModal(); toast(`${RA_KI}期 ${roleName(RG.gid)}の担当を保存しました`);
-    try { ROLES = await api("apiRoles"); store.set(ROLES_KEY, ROLES); } catch(e){}
+    if(RA.roles){ ROLES = RA.roles; store.set(ROLES_KEY, ROLES); }
     roleAssignRender();
   } catch(e){ toast("保存できませんでした：" + errMsg(e)); const b = document.getElementById("rgSave"); if(b){ b.disabled = false; b.classList.remove("busy"); b.textContent = "まとめて保存する"; } }
 }
@@ -477,7 +504,7 @@ async function raSave(){
   try {
     RA = await api("apiSetRoleAssign", RA_KI, RA_SEL.roleId, [...RA_SEL.ids]);
     closeModal(); toast(`${RA_KI}期 ${roleName(RA_SEL.roleId)}の担当を${RA_SEL.ids.size}名にしました`);
-    try { ROLES = await api("apiRoles"); store.set(ROLES_KEY, ROLES); } catch(e){}
+    if(RA.roles){ ROLES = RA.roles; store.set(ROLES_KEY, ROLES); }
     roleAssignRender();
   } catch(e){ toast("保存できませんでした：" + errMsg(e)); const b = document.getElementById("raSave"); if(b){ b.disabled = false; b.textContent = "保存する"; } }
 }
