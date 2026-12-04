@@ -1158,7 +1158,7 @@ function hwPickHtml(){
     ${HW.kubun === "new" ? `<div class="hw-new"><div><label>区分の名前</label><input placeholder="例：30期A" value="${esc(HW.newName)}" oninput="HW.newName=this.value.trim()"></div>
       <div><label>適用開始日</label><input type="date" value="${esc(HW.newStart)}" onchange="HW.newStart=this.value"></div></div>` : ""}
     <div><label>班わけの作り方</label>
-      <div class="hw-tabs">${[["auto", "アプリで分ける"], ["manual", "手で作る"], ["csv", "CSVを読み込む"], ["edit", "いまの班わけを直す"]].map(([k, l]) => `<button type="button" class="${HW.mode === k ? "on" : ""}" ${k === "edit" && !cnt ? "disabled" : ""} onclick="hwSetMode('${k}')">${l}</button>`).join("")}</div></div>
+      <div class="hw-tabs">${[["auto", "ランダムで作る"], ["manual", "手で作る"], ["csv", "CSVを読み込む"], ["edit", "いまの班わけを直す"]].map(([k, l]) => `<button type="button" class="${HW.mode === k ? "on" : ""}" ${k === "edit" && !cnt ? "disabled" : ""} onclick="hwSetMode('${k}')">${l}</button>`).join("")}</div></div>
     ${HW.mode === "csv" ? `<div>
       <label class="hw-file">${ic("file")}<span>${HW.file ? esc(HW.file) + "（選び直す）" : "CSVファイルを選ぶ"}</span><input type="file" accept=".csv,text/csv,.txt" onchange="hwRead(this)"></label>
       <small class="field-note">形は2通り読めます：①「班」「名前」（あれば「班長」に○）の列で1人1行　②1行目に班名を並べ、その下に名前を並べる（班長は名前のうしろに★）。名字だけでも、1人に決まれば読み取ります。Excelで保存したCSV（Shift_JIS）もそのまま読めます。
