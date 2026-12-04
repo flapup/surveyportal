@@ -890,12 +890,12 @@ function openSettingsMenu(ev){
       + `<p class="muted" style="margin:6px 14px 8px;font-size:12px">ほかの設定は、合言葉を入れて入ったあとに使えます</p>`
     : item("roleManager", "list", "役職の管理", "追加・名前の変更・使う／使わない・並び順")
     + item("roleAssign", "users", "役職の担当（期ごと）", "期ごとに、だれがどの役職かを見る・次の期に写す")
-    + item("reloadMaster", "refresh", "メンバー・班・役職をNotionから読み直す", "Notionで入会・退会・班替えをしたあとに（ふだんは1日1回、自動）")
     + item("hanImport", "users", "班わけ", "区分ごとの班わけの一覧・作る・直す・CSV・削除")
     + item("passwordModal", "lock", "合言葉の管理", "作る人の画面に入るときの合言葉を変える")
     + item("openSetup", "gear", "Notionとのつなぎ（初期設定）", "メンバーDBの項目を選び直す・連携キーを変える")
     + "<hr>"
     + item("copyAnswerUrl", "link", "回答する人の画面のURLをコピー", "メッセンジャーに流すURL")
+    + item("reloadMaster", "refresh", "メンバー・班・役職をNotionから読み直す", "Notionで入会・退会・班替えをしたあとに（ふだんは1日1回、自動）")
     + (SP.guideUrl ? item("openGuide", "book", "使い方ガイドを開く", "") : "");
   m.addEventListener("click", e => e.stopPropagation());
   document.body.appendChild(m);
