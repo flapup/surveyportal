@@ -12,7 +12,7 @@
  * 本体を直したら、下の CORE_VERSION を上げる（ブラウザに古いファイルが残らないようにするため）。
  */
 (function(){
-  const CORE_VERSION = "59";
+  const CORE_VERSION = "60";
   const me = document.currentScript;
   const BASE = me.src.replace(/[^/]*$/, "");          // core/ のURL
   const PAGE = me.dataset.page === "admin" ? "admin" : "answer";
@@ -41,6 +41,11 @@
                  '<link rel="stylesheet" href="' + BASE + PAGE + '.css' + v + '">' +
                  '<style>:root{--red:' + colors.accent + ';--header:' + hc + '}</style>');
   if(!document.title) document.title = PAGE === "admin" ? SP.adminTitle : SP.answerTitle;
+  // 回答のフォームで文字を打つと、iPhoneが画面を自動で拡大してしまうので、拡大しない設定にする（指で広げる操作はできる）
+  // 【理由】フォームはGoogleの中身（iframe）なので文字の大きさを変えられず、回答していくたびに画面が大きくなって見にくい（ひろみんの指摘）
+  let vp = document.querySelector('meta[name="viewport"]');
+  if(!vp){ vp = document.createElement("meta"); vp.name = "viewport"; document.head.appendChild(vp); }
+  vp.content = "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover";
   let tc = document.querySelector('meta[name="theme-color"]');
   if(!tc){ tc = document.createElement("meta"); tc.name = "theme-color"; document.head.appendChild(tc); }
   tc.content = hc;
