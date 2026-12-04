@@ -394,7 +394,7 @@ function clearPub(){
 //  担当のつなぎ直しはNotionの「役職の担当」DBで行う（ひろみんが選んだ場所）。画面では確かめることと、前の期を写すことだけをする。
 let RA = null, RA_KI = 0, RA_OPEN = false;
 async function roleAssign(){
-  sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, `<div class="loading sh-loading">読み込んでいます…</div>`);
+  sheetOpen(1, `${ic("users")}役職の担当の管理`, `<div class="loading sh-loading">読み込んでいます…</div>`);
   try { RA = await api("apiRoleAssign"); } catch(e){ sheetOpen(1, "役職の担当", `<div class="empty">読み込めませんでした：${esc(errMsg(e))}</div>`); return; }
   RA_KI = RA_KI || RA.ki; roleAssignRender();
 }
@@ -412,7 +412,7 @@ function roleAssignRender(){
     ${prev ? `<div class="ra-copy"><p class="muted">${RA_KI - 1}期の担当をそのまま${RA_KI}期に写せます。${RA_KI}期にすでにある役職はそのままにします。写したあと、替わった人だけNotionで直してください。</p>
       <button class="btn gray" id="raCopy" onclick="roleAssignCopy(${RA_KI - 1}, ${RA_KI})">${ic("copy")}${RA_KI - 1}期の担当を${RA_KI}期に写す</button></div>` : ""}`;
   RA_OPEN = true;
-  sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, body, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`, () => { RA_OPEN = false; });
+  sheetOpen(1, `${ic("users")}役職の担当の管理`, body, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`, () => { RA_OPEN = false; });
 }
 /**
  * 役職の担当の一覧。役職ごとに開け閉めできる（見出しに人数と名前の一部を出す）。まとまりは、開くと中の役職が並ぶ。
@@ -513,7 +513,7 @@ async function raSave(){
 }
 /** Notionで直接つなぎ直したときに、Notionから読み直す（ふだんはシートだけを読むので速い） */
 async function roleAssignReload(){
-  sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, `<div class="loading sh-loading">Notionから読み直しています…</div>`);
+  sheetOpen(1, `${ic("users")}役職の担当の管理`, `<div class="loading sh-loading">Notionから読み直しています…</div>`);
   try { const r = await api("apiRoleAssignReload"); RA = r.data; ROLES = r.roles; store.set(ROLES_KEY, ROLES); toast("Notionから読み直しました"); }
   catch(e){ toast("読み直せませんでした：" + errMsg(e)); }
   roleAssignRender();
@@ -539,7 +539,7 @@ function targetPickHtml(pfx, ids, enabled, ki){
     <label class="chk"><input type="radio" name="${pfx}Mode" value="role" ${on ? "checked" : ""} ${enabled ? "" : "disabled"} onchange="tgtMode('${pfx}')"> 役職でしぼる</label>
     <div class="tgt-roles" id="${pfx}Roles" ${on ? "" : "hidden"}>
       ${roleTree(rs).map(g => g.kids.length ? `<div class="tgt-grp">${tgtRoleHtml(g.r, ids, enabled, ki, true)}<div class="tgt-kids">${g.kids.map(k => tgtRoleHtml(k, ids.includes(g.r.id) ? ids.concat([k.id]) : ids, enabled, ki, false, g.r.id)).join("")}</div></div>` : tgtRoleHtml(g.r, ids, enabled, ki)).join("")}
-      <p class="field-note" id="${pfx}Note">だれがどの役職かは、Notionの「役職の担当」DBで期ごとにつなぎます（「設定」→「役職の担当（期ごと）」で確かめられます）。このアンケートの期（<b>${ki}期</b>）の担当で、公開したときに対象者が決まります。</p>
+      <p class="field-note" id="${pfx}Note">だれがどの役職かは、Notionの「役職の担当」DBで期ごとにつなぎます（「設定」→「役職の担当の管理」で確かめられます）。このアンケートの期（<b>${ki}期</b>）の担当で、公開したときに対象者が決まります。</p>
     </div></div>`;
 }
 const roleCount = (r, ki) => Number(((r.membersByKi || {})[ki]) || 0);
@@ -889,8 +889,8 @@ function openSettingsMenu(ev){
       + (SP.guideUrl ? item("openGuide", "book", "使い方ガイドを開く", "") : "")
       + `<p class="muted" style="margin:6px 14px 8px;font-size:12px">ほかの設定は、合言葉を入れて入ったあとに使えます</p>`
     : item("roleManager", "list", "役職の管理", "追加・名前の変更・使う／使わない・並び順")
-    + item("roleAssign", "users", "役職の担当（期ごと）", "期ごとに、だれがどの役職かを見る・次の期に写す")
-    + item("hanImport", "users", "班わけ", "区分ごとの班わけの一覧・作る・直す・CSV・削除")
+    + item("roleAssign", "users", "役職の担当の管理", "期ごとに、だれがどの役職かを見る・次の期に写す")
+    + item("hanImport", "users", "班わけの管理", "区分ごとの班わけの一覧・作る・直す・CSV・削除")
     + item("passwordModal", "lock", "合言葉の管理", "作る人の画面に入るときの合言葉を変える")
     + item("openSetup", "gear", "Notionとのつなぎ（初期設定）", "メンバーDBの項目を選び直す・連携キーを変える")
     + "<hr>"
@@ -1465,14 +1465,14 @@ function hwRomaji(s){
 const hwHira = s => String(s || "").normalize("NFKC").replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\s　]/g, "");
 const hwMember = id => (HW.info.members.find(m => m.id === id) || { name: "（不明）" });
 async function hanImport(){
-  sheetOpen(1, `${ic("users")}班わけ`, `<div class="loading sh-loading">Notionから区分・班・メンバーを読んでいます…</div>`);
+  sheetOpen(1, `${ic("users")}班わけの管理`, `<div class="loading sh-loading">Notionから区分・班・メンバーを読んでいます…</div>`);
   try {
     const info = await api("apiHanInfo");
     const cur = info.kubuns.find(k => k.active) || info.kubuns[0];
     HW = { info, kubun: cur ? cur.id : "new", newName: "", newStart: "", file: "", mode: "auto", auto: null, groups: null, issues: [], dup: [] };
     hwList();
   } catch(e){
-    sheetOpen(1, `${ic("users")}班わけ`, `<p>読み込めませんでした：${esc(errMsg(e))}</p>`, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
+    sheetOpen(1, `${ic("users")}班わけの管理`, `<p>読み込めませんでした：${esc(errMsg(e))}</p>`, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
   }
 }
 function hwKubunName(){
@@ -1505,7 +1505,7 @@ function hwPickHtml(){
 }
 /** Notionで直接班を直したときに、シートをNotionの最新にしてから開き直す */
 async function hwReload(){
-  sheetOpen(1, `${ic("users")}班わけ`, `<div class="loading sh-loading">Notionから区分・班・メンバーを読み直しています…</div>`);
+  sheetOpen(1, `${ic("users")}班わけの管理`, `<div class="loading sh-loading">Notionから区分・班・メンバーを読み直しています…</div>`);
   try { await api("apiReloadMaster"); } catch(e){ toast("読み直せませんでした：" + errMsg(e)); }
   hanImport();
 }
@@ -1515,7 +1515,7 @@ function hwRender(){
   const body = hwPickHtml() + (HW.groups ? hwPreviewHtml() : "");
   const foot = HW.groups ? `<button class="btn" id="hwGo" onclick="hwConfirm()">Notionに書き込む</button> <button class="btn gray" onclick="hwBack()">やめる</button>`
     : `<button class="btn gray" onclick="hwBack()">${ic("back")}一覧に戻る</button>`;
-  const box = sheetOpen(1, `${ic("users")}班わけ`, body, foot);
+  const box = sheetOpen(1, `${ic("users")}班わけの管理`, body, foot);
   const b = box.querySelector(".sh-body"); if(HW.scroll != null){ b.scrollTop = HW.scroll; HW.scroll = null; }
 }
 // ----- CSVの読み取り -----
@@ -1779,11 +1779,11 @@ function hwList(){
   const body = `<p class="muted" style="margin-top:0">区分（班替え）ごとの班わけです。適用開始日の新しい順に並んでいます。押すと班の中身を見られ、そこから直す・CSVで書き出す・まとめて削除ができます。</p>
     ${ks.length ? `<div class="hwl">${ks.map(card).join("")}</div>` : `<div class="empty">まだ区分がありません。「新しい班わけを作る」から作ってください。</div>`}
     <small class="field-note">Notionで直接直したときは <a href="#" onclick="hwReload();return false;">Notionから読み直す</a></small>`;
-  sheetOpen(1, `${ic("users")}班わけ`, body, `<button class="btn" onclick="hwNew()">${ic("plus")}新しい班わけを作る</button> <button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
+  sheetOpen(1, `${ic("users")}班わけの管理`, body, `<button class="btn" onclick="hwNew()">${ic("plus")}新しい班わけを作る</button> <button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
 }
 /** 書き込み・削除のあと、シートを読み直して一覧に戻る */
 async function hwRefresh(){
-  sheetOpen(1, `${ic("users")}班わけ`, `<div class="loading sh-loading">読み込んでいます…</div>`);
+  sheetOpen(1, `${ic("users")}班わけの管理`, `<div class="loading sh-loading">読み込んでいます…</div>`);
   try { HW.info = await api("apiHanInfo"); } catch(e){ toast("読み直せませんでした：" + errMsg(e)); }
   hwList();
 }
