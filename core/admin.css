@@ -212,3 +212,17 @@
 .resp-btns{margin-top:12px}
 .dtitle-pop{position:relative}
 .dact{order:99;margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:4px}
+
+/* 班わけ：手で作る */
+.hw-pool{position:sticky;top:-1px;z-index:2;max-height:45vh;overflow:auto;margin:0 0 12px;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.hw-to{margin:0 0 8px;font-size:13px;color:#555;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.hw-to b{color:var(--red)}
+.hw-q{width:100%;margin:0 0 8px;box-sizing:border-box}
+.hw-g.pick{cursor:pointer}
+.hw-g.pick:hover{border-color:#e9b8b5}
+.hw-g.tgt{border:2px solid var(--red);padding:9px 11px;background:#fdf6f5}
+.hw-tgl{font-size:11px;font-weight:normal;color:#fff;background:var(--red);border-radius:3px;padding:1px 6px;margin-right:6px}
+.hw-gh .hw-tgl+*{margin-left:0}
+.hw-chip.clash{border:1px dashed #d9730d;background:#fff8f0}
+.hw-g.tgt .hw-gh{justify-content:flex-start}
+.hw-g.tgt .hw-gh small{margin-left:auto}
