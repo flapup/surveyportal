@@ -314,3 +314,11 @@
 .ra-links{margin-left:auto;display:inline-flex;gap:14px;font-size:13px}
 .ra-links a{display:inline-flex;align-items:center;gap:4px;color:#666}
 .ra-links .ic{width:14px;height:14px}
+/* まとまりの担当をまとめて選ぶ */
+.rg-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.rg-tab{display:inline-flex;align-items:center;gap:6px;border:1px solid #ddd;border-radius:18px;padding:6px 12px;background:#fff;cursor:pointer;font-family:inherit;font-size:13px;color:#333}
+.rg-tab small{color:#888;font-size:11px}
+.rg-tab.on{background:var(--red);border-color:var(--red);color:#fff}
+.rg-tab.on small{color:#fde}
+.rg-now{display:flex;align-items:center;gap:6px;font-size:13px;color:#555;margin:0 0 8px}
+.rg-also{display:block;font-size:10px;color:#9065b0}

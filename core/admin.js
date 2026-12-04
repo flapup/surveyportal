@@ -407,7 +407,7 @@ function roleAssignRender(){
     <p class="muted">${RA_KI}期に、だれがどの役職かの一覧です。「担当を選ぶ」でメンバーを選ぶと、すぐに保存され、Notionの「役職の担当」DBにも1分ほどで書き写します。役職でしぼったアンケートは、そのアンケートの期の担当で対象者が決まります。</p>
     <div class="ra-list">${rs.map(r => { const ids = rows.filter(x => x.roleId === r.id).flatMap(x => x.memberIds);
       const kid = r.parentId && rs.some(p => p.id === r.parentId), grp = rs.some(c => c.parentId === r.id);
-      return `<div class="ra-row${kid ? " ra-kid" : ""}${grp ? " ra-grp" : ""}"><div class="ra-role">${kid ? '<span class="rm-l">└</span>' : ""}${esc(r.name)}<small>${ids.length}名${grp ? "（まとまり自身の担当）" : ""}</small></div><div class="ra-mem">${ids.length ? ids.map(id => `<span class="hw-chip">${nm(id)}</span>`).join("") : `<span class="muted">${RA_KI}期の担当がまだありません</span>`}</div><button class="mini gray ra-edit" onclick="raPick('${r.id}')">${ic("pencil")}担当を選ぶ</button></div>`; }).join("") || '<div class="empty">役職がまだありません</div>'}</div>
+      return `<div class="ra-row${kid ? " ra-kid" : ""}${grp ? " ra-grp" : ""}"><div class="ra-role">${kid ? '<span class="rm-l">└</span>' : ""}${esc(r.name)}<small>${grp ? `中の役職 ${rs.filter(c => c.parentId === r.id).length}つ・${new Set(rows.filter(x => rs.some(c => c.parentId === r.id && c.id === x.roleId)).flatMap(x => x.memberIds).concat(ids)).size}名` : ids.length + "名"}</small></div><div class="ra-mem">${ids.length ? ids.map(id => `<span class="hw-chip">${nm(id)}</span>`).join("") : grp ? `<span class="muted">右のボタンで、中の役職ごとの担当をまとめて選べます</span>` : `<span class="muted">${RA_KI}期の担当がまだありません</span>`}</div>${grp ? `<button class="mini ra-edit" onclick="raPickGroup('${r.id}')">${ic("pencil")}中の役職の担当を選ぶ</button>` : `<button class="mini gray ra-edit" onclick="raPick('${r.id}')">${ic("pencil")}担当を選ぶ</button>`}</div>`; }).join("") || '<div class="empty">役職がまだありません</div>'}</div>
     ${prev ? `<div class="ra-copy"><p class="muted">${RA_KI - 1}期の担当をそのまま${RA_KI}期に写せます。${RA_KI}期にすでにある役職はそのままにします。写したあと、替わった人だけNotionで直してください。</p>
       <button class="btn gray" id="raCopy" onclick="roleAssignCopy(${RA_KI - 1}, ${RA_KI})">${ic("copy")}${RA_KI - 1}期の担当を${RA_KI}期に写す</button></div>` : ""}`;
   sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, body, `<button class="btn gray" onclick="sheetClose(1)">閉じる</button>`);
@@ -425,6 +425,49 @@ function raPick(roleId){
     <div class="ra-pick">${ms.map(([id, m]) => `<label class="ra-opt" data-k="${esc(hwKey(m.name) + " " + hwHira(m.kana || ""))}"><input type="checkbox" value="${id}" ${RA_SEL.ids.has(id) ? "checked" : ""} onchange="raToggle(this)"><span>${esc(m.name)}${m.active ? "" : '<small class="muted">（退会）</small>'}</span></label>`).join("") || '<div class="empty">在籍中のメンバーがいません</div>'}</div>
     <p class="ra-gap"></p>
     <button class="btn" id="raSave" onclick="raSave()">保存する</button> <button class="btn gray" onclick="closeModal()">やめる</button>`);
+}
+/**
+ * まとまり（例：ビジホス）を開いて、中の役職ごとの担当を1つの画面で選ぶ。上のタブで役職を切り替え、下のメンバーにチェックを付ける。
+ * 【理由】ビジホスを選んだら、その中でコーディネーター・オープンネットワーカーなどの担当をまとめて決められるようにする（ひろみんの希望）。
+ */
+let RG = null;
+function raPickGroup(gid){
+  const kids = roleFlat(ROLES).filter(r => r.parentId === gid && (r.active || RA.rows.some(x => x.ki === RA_KI && x.roleId === r.id)));
+  if(!kids.length) return raPick(gid);
+  RG = { gid, kids: kids.map(r => r.id), cur: kids[0].id, sel: {}, q: "" };
+  kids.forEach(r => { RG.sel[r.id] = new Set(RA.rows.filter(x => x.ki === RA_KI && x.roleId === r.id).flatMap(x => x.memberIds)); });
+  raGroupRender();
+}
+function raGroupRender(){
+  const set = RG.sel[RG.cur];
+  const taken = id => RG.kids.filter(k => k !== RG.cur && RG.sel[k].has(id)).map(k => roleName(k));
+  const ms = Object.entries(RA.members).filter(([id, m]) => m.active || set.has(id))
+    .sort((a, b) => (set.has(b[0]) - set.has(a[0])) || String(a[1].kana || a[1].name).localeCompare(String(b[1].kana || b[1].name), "ja"));
+  const k = hwKey(RG.q), h = hwHira(RG.q);
+  modal(`<h3>${ic("users")}${RA_KI}期 ${esc(roleName(RG.gid))}の担当</h3>
+    <p class="muted">上で役職を選び、その担当にチェックを付けます。全部の役職を選び終えたら「まとめて保存する」を押してください。</p>
+    <div class="rg-tabs">${RG.kids.map(id => `<button type="button" class="rg-tab${id === RG.cur ? " on" : ""}" onclick="RG.cur='${id}';raGroupRender()">${esc(roleName(id))}<small>${RG.sel[id].size}名</small></button>`).join("")}</div>
+    <div class="rg-now">${ic("pencil")}<b>${esc(roleName(RG.cur))}</b> の担当を選んでいます（${set.size}名）</div>
+    ${ms.length > 8 ? `<input class="ra-q" placeholder="名前・ふりがなでしぼりこむ" value="${esc(RG.q)}" oninput="RG.q=this.value;raFilter(this.value)">` : ""}
+    <div class="ra-pick">${ms.map(([id, m]) => { const t = taken(id); const d = hwKey(m.name) + " " + hwHira(m.kana || "");
+      return `<label class="ra-opt" data-k="${esc(d)}" ${k && !(d.includes(k) || (h && d.includes(h))) ? 'style="display:none"' : ""}><input type="checkbox" value="${id}" ${set.has(id) ? "checked" : ""} onchange="raGroupToggle(this)"><span>${esc(m.name)}${m.active ? "" : '<small class="muted">（退会）</small>'}${t.length ? `<small class="rg-also">${esc(t.join("・"))}も担当</small>` : ""}</span></label>`; }).join("") || '<div class="empty">在籍中のメンバーがいません</div>'}</div>
+    <p class="ra-gap"></p>
+    <button class="btn" id="rgSave" onclick="raGroupSave()">まとめて保存する</button> <button class="btn gray" onclick="closeModal()">やめる</button>`);
+}
+function raGroupToggle(el){
+  const set = RG.sel[RG.cur];
+  if(el.checked) set.add(el.value); else set.delete(el.value);
+  const tab = [...document.querySelectorAll(".rg-tab")].find(b => b.classList.contains("on")); if(tab) tab.querySelector("small").textContent = set.size + "名";
+  const now = document.querySelector(".rg-now"); if(now) now.innerHTML = `${ic("pencil")}<b>${esc(roleName(RG.cur))}</b> の担当を選んでいます（${set.size}名）`;
+}
+async function raGroupSave(){
+  btnBusy(document.getElementById("rgSave"), "保存しています…");
+  try {
+    RA = await api("apiSetRoleAssignMany", RA_KI, RG.kids.map(id => ({ roleId: id, memberIds: [...RG.sel[id]] })));
+    closeModal(); toast(`${RA_KI}期 ${roleName(RG.gid)}の担当を保存しました`);
+    try { ROLES = await api("apiRoles"); store.set(ROLES_KEY, ROLES); } catch(e){}
+    roleAssignRender();
+  } catch(e){ toast("保存できませんでした：" + errMsg(e)); const b = document.getElementById("rgSave"); if(b){ b.disabled = false; b.classList.remove("busy"); b.textContent = "まとめて保存する"; } }
 }
 function raToggle(el){ if(el.checked) RA_SEL.ids.add(el.value); else RA_SEL.ids.delete(el.value); const n = document.getElementById("raN"); if(n) n.textContent = RA_SEL.ids.size; }
 /** しぼりこみは打つたびに作り直さず、表示だけ切り替える（日本語の変換が途切れないように） */
