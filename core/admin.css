@@ -311,3 +311,6 @@
 .ra-kid{margin-left:28px}
 .ra-grp{background:#fbf9fd}
 .rm-row{grid-template-columns:auto minmax(150px,1fr) auto}.rm-acts{flex-wrap:wrap;justify-content:flex-end}.rm-kid .rm-acts .mini{padding-left:8px;padding-right:8px}
+.ra-links{margin-left:auto;display:inline-flex;gap:14px;font-size:13px}
+.ra-links a{display:inline-flex;align-items:center;gap:4px;color:#666}
+.ra-links .ic{width:14px;height:14px}

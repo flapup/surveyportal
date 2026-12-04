@@ -403,8 +403,8 @@ function roleAssignRender(){
   const nm = id => { const m = RA.members[id]; return m ? (m.active ? esc(m.name) : `<span class="muted">${esc(m.name)}（退会）</span>`) : '<span class="muted">（不明）</span>'; };
   const prev = RA.rows.filter(r => r.ki === RA_KI - 1).length;
   const body = `<div class="ra-bar"><label>期</label><select onchange="RA_KI=Number(this.value);roleAssignRender()">${kis.map(k => `<option value="${k}" ${k === RA_KI ? "selected" : ""}>${k}期${k === RA.ki ? "（今期）" : k === RA.ki + 1 ? "（次の期）" : ""}</option>`).join("")}</select>
-      ${RA.dbUrl ? `<a class="ra-notion" href="${esc(RA.dbUrl)}" target="_blank" rel="noopener">${ic("link")}Notionで開く</a>` : ""}</div>
-    <p class="muted">${RA_KI}期に、だれがどの役職かの一覧です。「担当を選ぶ」でメンバーを選ぶと、Notionの「役職の担当」DBにも書き込みます。役職でしぼったアンケートは、そのアンケートの期の担当で対象者が決まります。</p>
+      <span class="ra-links"><a href="#" onclick="roleAssignReload();return false;">${ic("refresh")}Notionから読み直す</a>${RA.dbUrl ? `<a href="${esc(RA.dbUrl)}" target="_blank" rel="noopener">${ic("link")}Notionで開く</a>` : ""}</span></div>
+    <p class="muted">${RA_KI}期に、だれがどの役職かの一覧です。「担当を選ぶ」でメンバーを選ぶと、すぐに保存され、Notionの「役職の担当」DBにも1分ほどで書き写します。役職でしぼったアンケートは、そのアンケートの期の担当で対象者が決まります。</p>
     <div class="ra-list">${rs.map(r => { const ids = rows.filter(x => x.roleId === r.id).flatMap(x => x.memberIds);
       const kid = r.parentId && rs.some(p => p.id === r.parentId), grp = rs.some(c => c.parentId === r.id);
       return `<div class="ra-row${kid ? " ra-kid" : ""}${grp ? " ra-grp" : ""}"><div class="ra-role">${kid ? '<span class="rm-l">└</span>' : ""}${esc(r.name)}<small>${ids.length}名${grp ? "（まとまり自身の担当）" : ""}</small></div><div class="ra-mem">${ids.length ? ids.map(id => `<span class="hw-chip">${nm(id)}</span>`).join("") : `<span class="muted">${RA_KI}期の担当がまだありません</span>`}</div><button class="mini gray ra-edit" onclick="raPick('${r.id}')">${ic("pencil")}担当を選ぶ</button></div>`; }).join("") || '<div class="empty">役職がまだありません</div>'}</div>
@@ -438,12 +438,19 @@ async function raSave(){
     roleAssignRender();
   } catch(e){ toast("保存できませんでした：" + errMsg(e)); const b = document.getElementById("raSave"); if(b){ b.disabled = false; b.textContent = "保存する"; } }
 }
+/** Notionで直接つなぎ直したときに、Notionから読み直す（ふだんはシートだけを読むので速い） */
+async function roleAssignReload(){
+  sheetOpen(1, `${ic("users")}役職の担当（期ごと）`, `<div class="loading sh-loading">Notionから読み直しています…</div>`);
+  try { const r = await api("apiRoleAssignReload"); RA = r.data; ROLES = r.roles; store.set(ROLES_KEY, ROLES); toast("Notionから読み直しました"); }
+  catch(e){ toast("読み直せませんでした：" + errMsg(e)); }
+  roleAssignRender();
+}
 async function roleAssignCopy(from, to){
   btnBusy(document.getElementById("raCopy"), "写しています…");
   try {
     const r = await api("apiCopyRoleAssign", from, to);
     toast(r.copied ? `${from}期の担当を${to}期に${r.copied}件写しました` : `${to}期にはもう担当があるため、写すものはありませんでした`);
-    RA = await api("apiRoleAssign"); ROLES = await api("apiRoles"); store.set(ROLES_KEY, ROLES); roleAssignRender();
+    const [a, b] = await Promise.all([api("apiRoleAssign"), api("apiRoles")]); RA = a; ROLES = b; store.set(ROLES_KEY, ROLES); roleAssignRender();
   } catch(e){ toast("写せませんでした：" + errMsg(e)); roleAssignRender(); }
 }
 // ----- 対象の役職（答える人を役職でしぼる） -----
@@ -554,7 +561,7 @@ function roleManager(){
   const rows = roleFlat(ROLES).map(r => { const i = ROLES.indexOf(r); const kid = r.parentId && ROLES.some(p => p.id === r.parentId); return `<div class="rm-row${r.active ? "" : " off"}${kid ? " rm-kid" : ""}${kidsOf(r.id) ? " rm-grp" : ""}">
       <div class="rm-move"><button class="mini gray" title="上へ" ${i === 0 ? "disabled" : ""} onclick="moveRole('${r.id}',-1)">${ic("up")}</button><button class="mini gray" title="下へ" ${i === ROLES.length - 1 ? "disabled" : ""} onclick="moveRole('${r.id}',1)">${ic("down")}</button></div>
       <div class="rm-name">${kid ? '<span class="rm-l">└</span>' : ""}${esc(r.name)}${kidsOf(r.id) ? `<span class="rm-g">まとまり・${kidsOf(r.id)}</span>` : ""}${r.active ? "" : '<span class="rm-off">使わない</span>'}</div>
-      <div class="rm-acts"><button class="mini gray" onclick="renameRoleModal('${r.id}')">${ic("pencil")}名前を変える</button>${kidsOf(r.id) ? "" : `<button class="mini gray" onclick="parentRoleModal('${r.id}')">${ic("users")}まとまり</button>`}<button class="mini${r.active ? " gray" : ""}" onclick="setRoleActive('${r.id}', ${!r.active})">${r.active ? "使わないにする" : "使うに戻す"}</button></div>
+      <div class="rm-acts"><button class="mini gray" onclick="renameRoleModal('${r.id}')">${ic("pencil")}名前を変える</button>${kid ? `<button class="mini gray" onclick="parentRoleModal('${r.id}')">${ic("users")}まとまり</button>` : `<button class="mini gray" onclick="kidsRoleModal('${r.id}')">${ic("users")}中の役職を選ぶ</button>`}<button class="mini${r.active ? " gray" : ""}" onclick="setRoleActive('${r.id}', ${!r.active})">${r.active ? "使わないにする" : "使うに戻す"}</button></div>
     </div>`; }).join("");
   modal(`<h3 style="margin-top:0">${ic("users")}役職の管理</h3>
     <p class="muted">「まとまり」で、役職を別の役職の中に入れられます（例：「ビジホス」の中に「グリーター」）。アンケートの対象にまとまりを選ぶと、中の役職の人がまとめて対象になります。「使わない」にした役職は、作成欄と「表示する役職」に出なくなります。過去のアンケートには役職名が残り、「使うに戻す」でいつでも戻せます。上下の矢印で、プルダウンに並ぶ順番を変えられます。</p>
@@ -576,6 +583,17 @@ function setRoleActive(id, on){
   roleAction("apiUpdateRole", [id, { active: on }], on ? `「${r.name}」を使うに戻しました` : `「${r.name}」を使わないにしました`);
 }
 function moveRole(id, dir){ roleAction("apiMoveRole", [id, dir]); }
+/** まとまりの中に入れる役職を、チェックでまとめて選ぶ */
+function kidsRoleModal(id){
+  const r = ROLES.find(x => x.id === id) || {};
+  const cand = roleFlat(ROLES.filter(x => x.id !== id && x.active && !ROLES.some(c => c.parentId === x.id)));
+  modal(`<h3 style="margin-top:0">${ic("users")}「${esc(r.name)}」の中の役職</h3>
+    <p class="muted">中に入れる役職にチェックを付けて「保存する」を押してください。チェックを外した役職は、まとまりの外に出ます。ほかのまとまりに入っている役職を選ぶと、こちらに移ります。</p>
+    <div class="ra-pick">${cand.map(x => { const other = x.parentId && x.parentId !== id ? roleName(x.parentId) : "";
+      return `<label class="ra-opt"><input type="checkbox" value="${x.id}" ${x.parentId === id ? "checked" : ""}><span>${esc(x.name)}${other ? `<small class="muted">（いま：${esc(other)}）</small>` : ""}</span></label>`; }).join("") || '<div class="empty">入れられる役職がありません。先に「新しい役職を追加」で作ってください。</div>'}</div>
+    <p class="ra-gap"></p>
+    <button class="btn" onclick="roleAction('apiSetRoleKids', ['${id}', [...document.querySelectorAll('.ra-pick input:checked')].map(x => x.value)], '「${esc(r.name).replace(/'/g, "")}」の中の役職を選び直しました')">保存する</button> <button class="btn gray" onclick="roleManager()">戻る</button>`);
+}
 /** まとまり（どの役職の中に入れるか）を選ぶ */
 function parentRoleModal(id){
   const r = ROLES.find(x => x.id === id) || {};
