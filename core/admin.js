@@ -281,7 +281,7 @@ async function setupRun(){
     sheetOpen(1, `${ic("check")}初期設定が終わりました`, `
       <p class="muted" style="margin-top:0">Notionとドライブに、次のものを用意しました。</p>
       <ul class="su-done">${r.made.map(m => `<li>${ic("check")}${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.label)}</a>` : esc(m.label)}</li>`).join("") || "<li>新しく作るものはありませんでした（メンバーDBのつなぎ直しだけ行いました）</li>"}</ul>
-      <p class="muted">作ったフォームは、ドライブの<a href="${esc(r.folderUrl)}" target="_blank" rel="noopener">「アンケート見える化」フォルダ</a>に入ります。役職は、作る人の画面の歯車 →「役職の管理」から足せます。</p>`,
+      <p class="muted">作ったフォームは、ドライブの<a href="${esc(r.folderUrl)}" target="_blank" rel="noopener">「アンケートフォルダ」</a>に入ります。役職は、作る人の画面の歯車 →「役職の管理」から足せます。</p>`,
       `<button class="btn" onclick="setupDone()">作る人の画面に進む</button>`, () => { view = null; load(); }); // ×で閉じても作る人の画面に進む
   } catch(e){
     err.textContent = errMsg(e);
