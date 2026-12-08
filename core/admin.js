@@ -108,6 +108,33 @@ async function api(fn){
   catch(e){ if(/合言葉/.test(errMsg(e))){ sessionStorage.removeItem(PASS_KEY); renderLogin("合言葉を入れ直してください"); } throw e; }
 }
 
+// ----- 通信が途中で切れたときに、済んだかどうかを確かめる -----
+// 【理由】スマホでは、登録や変更は裏で済んでいるのに返事だけが届かないことがある（Load failed）。
+//  そのまま「失敗しました」と出すと、同じ役職やアンケートをもう一度作ってしまう。
+//  最新を読み直して、済んでいたら成功として扱い、まだなら「見つからない」と伝える。
+//  フォームの作成は30秒ほどかかり、通信が切れたあとも裏で続いていることがあるので、少しずつ間をあけて何回か確かめる。
+async function netVerify(check, what){
+  const waits = [1500, 4000, 8000, 15000];
+  for(let i = 0; i < waits.length; i++){
+    modal(`<div class="loading">通信が途中で切れました。${esc(what)}できたか確かめています…（${i + 1}/${waits.length}）</div>`);
+    await new Promise(r => setTimeout(r, waits[i]));
+    try { if(await check()) return true; } catch(_){}
+  }
+  return false;
+}
+function netNotFoundHtml(what){
+  return `<p>通信が途中で切れたため、${esc(what)}できたか確かめましたが、まだ見つかりません。</p>
+    <p class="muted">裏でまだ処理が続いていることがあります。1分ほど待ってから上の帯を押して画面を最新にし、なければもう一度お試しください。</p>`;
+}
+const normName = t => String(t || "").replace(/[\s　]/g, "");
+/** アンケートの一覧を読み直して、前になかったアンケートのうち、タイトルが同じものを探す */
+async function findNewSurvey(beforeIds, title){
+  const list = await api("apiAdminList");
+  DATA = list; store.set(LIST_KEY, DATA);
+  // 「生成中」はまだ裏で作っている途中なので、できあがる（公開待ち・受付中・エラーになる）まで待つ
+  return list.find(s => !beforeIds.has(s.id) && normName(s.title) === normName(title) && s.status !== "生成中") || null;
+}
+
 // ----- 初期設定（新しい会社で、Notionを手で触らずに使い始める） -----
 // GASの初期設定が終わっていないときだけ、合言葉の画面の代わりに出す。歯車メニューからやり直すこともできる。
 const SETUP_OK_KEY = "spSetupOk";
@@ -650,6 +677,24 @@ async function doAddRole(from){
     toast(r.revived ? `「${r.role.name}」を「使う」に戻しました` : `「${r.role.name}」を追加しました`);
     if(from === "manage") roleManager(); else closeModal();
   } catch(e){
+    if(e.netLost){
+      let found = null;
+      const ok = await netVerify(async () => {
+        const roles = await api("apiRoles");
+        found = roles.find(x => x.active && normName(x.name) === normName(name));
+        if(found){ ROLES = roles; store.set(ROLES_KEY, ROLES); }
+        return !!found;
+      }, "追加");
+      if(ok){
+        render();
+        if(from === "role"){ const el = document.getElementById("role"); if(el){ el.value = found.id; el.dataset.prev = found.id; checkReady(); } }
+        toast(`通信が切れましたが、「${found.name}」は追加できていました`);
+        if(from === "manage") roleManager(); else closeModal();
+        return;
+      }
+      modal(`${netNotFoundHtml("追加")}<button class="btn gray" onclick="addRoleModal('${from}')">戻る</button>`);
+      return;
+    }
     modal(`<p>追加できませんでした：${esc(errMsg(e))}</p><button class="btn gray" onclick="addRoleModal('${from}')">戻る</button>`);
   }
 }
@@ -1053,8 +1098,18 @@ async function createSurvey(){
   localStorage.setItem(AUTHOR_KEY, p.author);
   const btn = document.getElementById("createBtn"); btn.disabled = true;
   modal(`<h3 style="margin-top:0">作成中…</h3><div class="loading">Googleフォームを作成しています。30秒ほどお待ちください。</div>`);
+  const beforeIds = new Set(DATA.map(s => s.id));
   try {
-    const r = await api("apiCreate", p);
+    let r;
+    try { r = await api("apiCreate", p); }
+    catch(e){
+      if(!e.netLost) throw e;
+      let s = null;
+      const ok = await netVerify(async () => !!(s = await findNewSurvey(beforeIds, p.title)), "作成");
+      if(ok && s.status === "エラー") throw new Error("Googleフォームの作成に失敗しました。一覧の「エラー」のアンケートを削除してから、もう一度お試しください。");
+      if(!ok){ modal(`<h3 style="margin-top:0">作成できたか分かりません</h3>${netNotFoundHtml("作成")}<button class="btn gray" onclick="closeModal()">閉じる</button>`); checkReady(); return; }
+      r = { status: s.status, editUrl: s.editUrl || "", full: s.status === "公開待ち" && openFull() };
+    }
     doneModal("作成が完了しました", (r.status === "受付中" ? "受付を開始しました。" : r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。受付中のアンケートを締め切ってから「今すぐ公開」を押してください。` : "公開日時まで「公開待ち」になります。") + `（${p.ki}期のアンケートとして登録しました）`, r.editUrl);
     ["ttl", "dl", "pub", "unit"].forEach(k => { const el = document.getElementById(k); if(el) el.value = ""; });
     const gc = document.getElementById("guest"); if(gc) gc.checked = false;
@@ -1103,7 +1158,18 @@ function finishFormEdit(){
 async function runAction(label, fn, args){
   modal(`<div class="loading">${label}中…</div>`);
   try { await api.apply(null, [fn].concat(args)); closeModal(); if(DETAIL) sheetClose(1); toast(label + "しました"); view = null; load(); }
-  catch(e){ modal(`<p>${label}に失敗しました：${esc(errMsg(e))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`); }
+  catch(e){
+    // 通信が切れたときは、一覧を読み直して、状態が変わっていれば済んだとみなす
+    const id = args[0];
+    const done = { apiPublishNow: s => s && s.status === "受付中", apiReopen: s => s && s.status === "受付中", apiClose: s => s && isClosed(s), apiDelete: s => !s }[fn];
+    if(e.netLost && done){
+      const ok = await netVerify(async () => { const list = await api("apiAdminList"); DATA = list; store.set(LIST_KEY, DATA); return done(list.find(s => s.id === id)); }, label);
+      if(ok){ closeModal(); if(DETAIL) sheetClose(1); toast(`通信が切れましたが、${label}できていました`); view = null; load(); return; }
+      modal(`${netNotFoundHtml(label)}<button class="btn gray" onclick="closeModal()">閉じる</button>`);
+      return;
+    }
+    modal(`<p>${label}に失敗しました：${esc(errMsg(e))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`);
+  }
 }
 function publishNow(id){
   const s = find(id);
@@ -1141,8 +1207,18 @@ async function doDuplicate(id){
     ki: Number(document.getElementById("dk").value) || CUR_KI };
   if(!p.title || !p.deadline){ toast("タイトルと締め切りを入れてください"); return; }
   modal(`<h3 style="margin-top:0">複製中…</h3><div class="loading">Googleフォームを複製しています。30秒ほどお待ちください。</div>`);
+  const beforeIds = new Set(DATA.map(s => s.id));
   try {
-    const r = await api("apiDuplicate", id, p);
+    let r;
+    try { r = await api("apiDuplicate", id, p); }
+    catch(e){
+      if(!e.netLost) throw e;
+      let s = null;
+      const ok = await netVerify(async () => !!(s = await findNewSurvey(beforeIds, p.title)), "複製");
+      if(ok && s.status === "エラー") throw new Error("Googleフォームの複製に失敗しました。一覧の「エラー」のアンケートを削除してから、もう一度お試しください。");
+      if(!ok){ modal(`<h3 style="margin-top:0">複製できたか分かりません</h3>${netNotFoundHtml("複製")}<button class="btn gray" onclick="closeModal()">閉じる</button>`); return; }
+      r = { editUrl: s.editUrl || "", full: s.status === "公開待ち" && openFull() };
+    }
     doneModal("複製が完了しました", `${r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。` : ""}質問は元のアンケートから引き継いでいます。（${p.ki}期のアンケートとして登録しました）`, r.editUrl);
     view = null; load();
   } catch(e){

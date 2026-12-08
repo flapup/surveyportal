@@ -18,6 +18,14 @@ function call(fn){
     return d.result;
   }, function(e){
     if(e instanceof SyntaxError) throw new Error("サーバーの返事を読めませんでした。GASのURLと公開設定を確かめてください。");
+    // 通信が途中で切れたとき（iPhoneの「Load failed」、Chromeの「Failed to fetch」）。fetch はこのとき TypeError を出す。
+    // 【理由】返事だけが届かず、裏では登録や変更が済んでいることがある。英語のまま出すと分からないうえ、
+    //  「失敗した」と思って同じものをもう一度足してしまうため、日本語で伝え、呼んだ側で確かめられるよう印（netLost）を付ける
+    if(e instanceof TypeError){
+      const n = new Error("返事を受け取れませんでした（通信が途中で切れました）。裏では済んでいることがあるので、画面を最新にして確かめてください。");
+      n.netLost = true;
+      throw n;
+    }
     throw e;
   });
 }
