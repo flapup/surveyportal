@@ -1,5 +1,5 @@
 // ===== 作る人の画面 =====
-const PASS_KEY = "surveyPass", AUTHOR_KEY = "surveyAuthor", LIST_KEY = "surveyAdminList", ROLES_KEY = "surveyRoles", TAB_KEY = "surveyRoleTab", REMIND_KEY = "surveyRemind";
+const PASS_KEY = "surveyPass", AUTHOR_KEY = "surveyAuthor", EDITOR_KEY = "surveyEditorEmail", LIST_KEY = "surveyAdminList", ROLES_KEY = "surveyRoles", TAB_KEY = "surveyRoleTab", REMIND_KEY = "surveyRemind";
 const store = {
   get(k){ try { return JSON.parse(localStorage.getItem(k) || "null"); } catch(e){ return null; } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
@@ -340,6 +340,41 @@ function restoreInputs(v){
   Object.keys(v).forEach(k => { const el = document.getElementById(k); if(el && v[k] !== undefined && v[k] !== "") el.value = v[k]; });
 }
 /** 新しいアンケートの作成欄。withBtn＝欄の中に「作成する」を置く（スマホ）。PCのポップアップでは下の帯に置く */
+// ----- 質問を編集する人（フォームの編集者） -----
+// 【理由】Googleフォームの質問を足すには、編集の許可をもらったGoogleアカウントが要る。フォームの持ち主は管理用アカウントなので、
+//  作る人が開くと「編集権限をリクエスト」になっていた。作る人のGoogleアカウントを入れてもらい、GASが編集者に足す。
+function editorFieldHtml(id, val){
+  const v = val !== undefined ? val : (localStorage.getItem(EDITOR_KEY) || "");
+  return `<label>${ic("pencil")}質問を編集する人のGoogleアカウント</label>
+    <input id="${id}" type="email" inputmode="email" autocomplete="email" placeholder="例：yamada@gmail.com（2人以上はカンマで区切る）" value="${esc(v)}">
+    <p class="field-note">入れた人が、自分のGoogleアカウントでフォームの質問を足したり直したりできるようになります。空なら、管理用アカウントだけが編集できます。Googleアカウントは、Gmail以外のメールアドレスでも作れます。</p>`;
+}
+/** 編集者を足した結果を、完了の画面の一言にする */
+function editorsNote(ed){
+  if(!ed) return "";
+  const ok = ed.added && ed.added.length ? `${ed.added.join("、")} がフォームの質問を編集できるようになりました。` : "";
+  const ng = ed.failed && ed.failed.length ? `${ed.failed.map(f => `${f.email}（${f.reason}）`).join("、")} は編集者に足せませんでした。` : "";
+  return ok + ng;
+}
+function addEditorModal(id){
+  const s = find(id);
+  modal(`<h3 style="margin-top:0">${ic("pencil")}質問を編集できる人を足す</h3><p>${esc(s.title)}</p>
+    ${editorFieldHtml("ae")}
+    <p class="muted">足した人は、フォームの編集画面で届いた回答も見られます。回答を非表示にしているアンケートでは、足す人を絞ってください。</p>
+    <button class="btn" onclick="doAddEditor('${id}')">足す</button> <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
+}
+async function doAddEditor(id){
+  const v = document.getElementById("ae").value.trim();
+  if(!v){ toast("Googleアカウントのメールアドレスを入れてください"); return; }
+  localStorage.setItem(EDITOR_KEY, v);
+  modal(`<div class="loading">編集できる人を足しています…</div>`);
+  try {
+    const r = await api("apiAddFormEditor", id, v);
+    modal(`<h3 style="margin-top:0">${ic("pencil")}編集できる人</h3><p>${esc(editorsNote(r))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`);
+  } catch(e){
+    modal(`<p>足せませんでした：${esc(errMsg(e))}</p><button class="btn gray" onclick="addEditorModal('${id}')">戻る</button>`);
+  }
+}
 function createFormHtml(withBtn){
   return `
       <div class="form-meter">${openMeterHtml()}</div>
@@ -354,6 +389,9 @@ function createFormHtml(withBtn){
       </div>
       <div class="form-grid">
         <div><label>作成者 <span class="req">必須</span></label><div class="au-combo"><input id="author" placeholder="お名前（選ぶか、入力）" autocomplete="off" value="${esc(localStorage.getItem(AUTHOR_KEY) || "")}" oninput="checkReady();authorList(this,true)" onfocus="authorList(this,false)" onblur="authorClose(this)"><button type="button" class="au-tg" tabindex="-1" onmousedown="event.preventDefault()" onclick="authorToggle(this)" aria-label="担当から選ぶ">${ic("down")}</button><div class="au-dd" hidden></div></div></div>
+      </div>
+      <div class="form-grid">
+        <div>${editorFieldHtml("editorEmail")}</div>
       </div>
       <div class="form-grid">
         <div class="inl"><span class="inl-lb">${ic("userplus")}リスト外の回答</span><label class="chk"><input type="checkbox" id="guest"> 名簿にない人も回答できるようにする</label></div>
@@ -896,6 +934,7 @@ function actMenuItems(s){
   items.push(it("editSurvey", ic("pencil") + "編集"));
   items.push(it("toggleSecret", s.secret ? ic("unlock") + "回答を表示に戻す" : ic("lock") + "回答を非表示にする"));
   if(s.status !== "締め切り" && s.editUrl) items.push(it("editQuestions", ic("file") + "質問を編集"));
+  if(s.status !== "締め切り" && s.editUrl) items.push(it("addEditorModal", ic("pencil") + "質問を編集できる人を足す"));
   items.push(it("duplicate", ic("copy") + "複製"));
   items.push("hr");
   items.push(it("removeSurvey", ic("trash") + "削除", "danger"));
@@ -1091,12 +1130,13 @@ async function createSurvey(){
     publishAt: document.getElementById("pub").value, unit: document.getElementById("unit").value,
     author: document.getElementById("author").value.trim(), roleId: document.getElementById("role").value,
     ki: Number(document.getElementById("kiSel").value) || CUR_KI, allowGuest: !!(document.getElementById("guest") || {}).checked,
-    secret: !!(document.getElementById("secret") || {}).checked, optional: !!(document.getElementById("optional") || {}).checked };
+    secret: !!(document.getElementById("secret") || {}).checked, optional: !!(document.getElementById("optional") || {}).checked,
+    editorEmail: ((document.getElementById("editorEmail") || {}).value || "").trim() };
   if(p.deadline < todayStr()){ toast("締め切りは今日以降の日付にしてください"); return; }
   p.targetRoleIds = tgtValue("ct");
   if(p.targetRoleIds === null){ toast("対象の役職を1つ以上選んでください"); return; }
   if(openFull() && (!p.publishAt || new Date(p.publishAt) <= new Date()) && !confirm(`受付中のアンケートが上限（${OPEN_LIMIT}件）のため、すぐには公開できません。\n「公開待ち」で作成して、受付中のアンケートを締め切ってから公開しますか？`)) return;
-  localStorage.setItem(AUTHOR_KEY, p.author);
+  localStorage.setItem(AUTHOR_KEY, p.author); localStorage.setItem(EDITOR_KEY, p.editorEmail);
   const btn = document.getElementById("createBtn"); btn.disabled = true;
   modal(`<h3 style="margin-top:0">作成中…</h3><div class="loading">Googleフォームを作成しています。30秒ほどお待ちください。</div>`);
   const beforeIds = new Set(DATA.map(s => s.id));
@@ -1111,7 +1151,7 @@ async function createSurvey(){
       if(!ok){ modal(`<h3 style="margin-top:0">作成できたか分かりません</h3>${netNotFoundHtml("作成")}<button class="btn gray" onclick="closeModal()">閉じる</button>`); checkReady(); return; }
       r = { status: s.status, editUrl: s.editUrl || "", full: s.status === "公開待ち" && openFull() };
     }
-    doneModal("作成が完了しました", (r.status === "受付中" ? "受付を開始しました。" : r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。受付中のアンケートを締め切ってから「今すぐ公開」を押してください。` : "公開日時まで「公開待ち」になります。") + `（${p.ki}期のアンケートとして登録しました）`, r.editUrl);
+    doneModal("作成が完了しました", (r.status === "受付中" ? "受付を開始しました。" : r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。受付中のアンケートを締め切ってから「今すぐ公開」を押してください。` : "公開日時まで「公開待ち」になります。") + `（${p.ki}期のアンケートとして登録しました）` + editorsNote(r.editors), r.editUrl);
     ["ttl", "dl", "pub", "unit"].forEach(k => { const el = document.getElementById(k); if(el) el.value = ""; });
     const gc = document.getElementById("guest"); if(gc) gc.checked = false;
     const ks = document.getElementById("kiSel"); if(ks) ks.value = CUR_KI;
@@ -1200,12 +1240,14 @@ function duplicate(id){
     <label>${ic("calendar")}期</label>${kiSelect("dk", CUR_KI)}
     <label>締め切り</label><input id="dd" type="date" min="${todayStr()}">
     <label>公開日時（空ならすぐ公開）</label><input id="dp" type="datetime-local">
+    ${editorFieldHtml("de")}
     <button class="btn" onclick="doDuplicate('${id}')">複製する</button> <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
 }
 async function doDuplicate(id){
   const p = { title: document.getElementById("dt").value.trim(), deadline: document.getElementById("dd").value,
     publishAt: document.getElementById("dp").value, author: localStorage.getItem(AUTHOR_KEY) || "", roleId: document.getElementById("dr").value,
-    ki: Number(document.getElementById("dk").value) || CUR_KI };
+    ki: Number(document.getElementById("dk").value) || CUR_KI, editorEmail: ((document.getElementById("de") || {}).value || "").trim() };
+  localStorage.setItem(EDITOR_KEY, p.editorEmail);
   if(!p.title || !p.deadline){ toast("タイトルと締め切りを入れてください"); return; }
   modal(`<h3 style="margin-top:0">複製中…</h3><div class="loading">Googleフォームを複製しています。30秒ほどお待ちください。</div>`);
   const beforeIds = new Set(DATA.map(s => s.id));
@@ -1220,7 +1262,7 @@ async function doDuplicate(id){
       if(!ok){ modal(`<h3 style="margin-top:0">複製できたか分かりません</h3>${netNotFoundHtml("複製")}<button class="btn gray" onclick="closeModal()">閉じる</button>`); return; }
       r = { editUrl: s.editUrl || "", full: s.status === "公開待ち" && openFull() };
     }
-    doneModal("複製が完了しました", `${r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。` : ""}質問は元のアンケートから引き継いでいます。（${p.ki}期のアンケートとして登録しました）`, r.editUrl);
+    doneModal("複製が完了しました", `${r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。` : ""}質問は元のアンケートから引き継いでいます。（${p.ki}期のアンケートとして登録しました）${editorsNote(r.editors)}`, r.editUrl);
     view = null; load();
   } catch(e){
     modal(`<h3 style="margin-top:0">複製できませんでした</h3><p>${esc(errMsg(e))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`);
