@@ -343,11 +343,12 @@ function restoreInputs(v){
 // ----- 質問を編集する人（フォームの編集者） -----
 // 【理由】Googleフォームの質問を足すには、編集の許可をもらったGoogleアカウントが要る。フォームの持ち主は管理用アカウントなので、
 //  作る人が開くと「編集権限をリクエスト」になっていた。作る人のGoogleアカウントを入れてもらい、GASが編集者に足す。
-function editorFieldHtml(id, val){
+// 必須（2026/12/09 ひろみんの指定）：入れ忘れると、作った人が質問を足せずに止まるため
+function editorFieldHtml(id, val, onin){
   const v = val !== undefined ? val : (localStorage.getItem(EDITOR_KEY) || "");
-  return `<label>${ic("pencil")}質問を編集する人のGoogleアカウント</label>
-    <input id="${id}" type="email" inputmode="email" autocomplete="email" placeholder="例：yamada@gmail.com（2人以上はカンマで区切る）" value="${esc(v)}">
-    <p class="field-note">入れた人が、自分のGoogleアカウントでフォームの質問を足したり直したりできるようになります。空なら、管理用アカウントだけが編集できます。Googleアカウントは、Gmail以外のメールアドレスでも作れます。</p>`;
+  return `<label>${ic("pencil")}質問を編集する人のGoogleアカウント <span class="req">必須</span></label>
+    <input id="${id}" type="email" inputmode="email" autocomplete="email" placeholder="例：yamada@gmail.com（2人以上はカンマで区切る）" value="${esc(v)}"${onin ? ` oninput="${onin}"` : ` oninput="this.classList.toggle('blank',!this.value.trim())"`} class="${v.trim() ? "" : "blank"}">
+    <p class="field-note">入れた人が、自分のGoogleアカウントでフォームの質問を足したり直したりできるようになります。Googleアカウントは、Gmail以外のメールアドレスでも作れます。</p>`;
 }
 /** 編集者を足した結果を、完了の画面の一言にする */
 function editorsNote(ed){
@@ -391,7 +392,7 @@ function createFormHtml(withBtn){
         <div><label>作成者 <span class="req">必須</span></label><div class="au-combo"><input id="author" placeholder="お名前（選ぶか、入力）" autocomplete="off" value="${esc(localStorage.getItem(AUTHOR_KEY) || "")}" oninput="checkReady();authorList(this,true)" onfocus="authorList(this,false)" onblur="authorClose(this)"><button type="button" class="au-tg" tabindex="-1" onmousedown="event.preventDefault()" onclick="authorToggle(this)" aria-label="担当から選ぶ">${ic("down")}</button><div class="au-dd" hidden></div></div></div>
       </div>
       <div class="form-grid">
-        <div>${editorFieldHtml("editorEmail")}</div>
+        <div>${editorFieldHtml("editorEmail", undefined, "checkReady()")}</div>
       </div>
       <div class="form-grid">
         <div class="inl"><span class="inl-lb">${ic("userplus")}リスト外の回答</span><label class="chk"><input type="checkbox" id="guest"> 名簿にない人も回答できるようにする</label></div>
@@ -427,6 +428,7 @@ function missingItems(){
   if(!v("unit")) miss.push("回答の単位");
   if(ROLES.length && !v("role")) miss.push("役職");
   if(!v("author").trim()) miss.push("作成者");
+  if(document.getElementById("editorEmail") && !v("editorEmail").trim()) miss.push("質問を編集する人");
   return miss;
 }
 function checkReady(){
@@ -434,7 +436,7 @@ function checkReady(){
   if(!btn) return;
   authorPick(); // 作成欄を描いたとき、選んでいる役職の担当を候補に出す
   const miss = missingItems();
-  const names = { ttl: "タイトル", dl: "締め切り", unit: "回答の単位", role: "役職", author: "作成者" };
+  const names = { ttl: "タイトル", dl: "締め切り", unit: "回答の単位", role: "役職", author: "作成者", editorEmail: "質問を編集する人" };
   Object.keys(names).forEach(k => { const el = document.getElementById(k); if(el) el.classList.toggle("blank", miss.includes(names[k])); });
   const pub = document.getElementById("pub");
   if(pub) pub.classList.toggle("blank", !pub.value); // 公開日時は任意だが、空のときはほかの欄と同じく薄い黄色にする
@@ -1249,6 +1251,7 @@ async function doDuplicate(id){
     ki: Number(document.getElementById("dk").value) || CUR_KI, editorEmail: ((document.getElementById("de") || {}).value || "").trim() };
   localStorage.setItem(EDITOR_KEY, p.editorEmail);
   if(!p.title || !p.deadline){ toast("タイトルと締め切りを入れてください"); return; }
+  if(!p.editorEmail){ toast("質問を編集する人のGoogleアカウントを入れてください"); const el = document.getElementById("de"); if(el) el.focus(); return; }
   modal(`<h3 style="margin-top:0">複製中…</h3><div class="loading">Googleフォームを複製しています。30秒ほどお待ちください。</div>`);
   const beforeIds = new Set(DATA.map(s => s.id));
   try {
