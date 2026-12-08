@@ -656,6 +656,7 @@ function addRoleModal(from){
     <label>まとまり</label><select id="nrParent"><option value="">（まとまりに入れない）</option>${ROLES.filter(r => r.active && !r.parentId).map(r => `<option value="${r.id}">${esc(r.name)}の中</option>`).join("")}</select>
     <p class="field-note">例：「ビジホス」の中に「グリーター」。まとまりを対象に選ぶと、中の役職の人がまとめて対象になります。</p>
     <label>登録する人</label><input id="nrBy" placeholder="お名前" value="${esc(by)}">
+    <p class="field-note">だれがこの役職を足したかの記録です。Notionの役職DBの「登録した人」に残ります。空でも追加でき、アンケートの対象者や回答には関係しません。</p>
     <p class="muted">同じ名前の役職がすでにあるときは、追加せずにお知らせします。「使わない」にしている役職と同じ名前なら、その役職を「使う」に戻します。使い終わった役職は、上の歯車 →「役職の管理」で「使わない」にできます。</p>
     ${activeRoles().length ? `<p class="muted">いまある役職：${activeRoles().map(r => esc(r.name)).join("、")}</p>` : ""}
     <button class="btn" onclick="doAddRole('${from}')">追加する</button> <button class="btn gray" onclick="${from === "manage" ? "roleManager()" : "closeModal()"}">キャンセル</button>`);
