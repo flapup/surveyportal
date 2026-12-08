@@ -206,7 +206,7 @@ header{padding-left:max(28px, calc((100vw - 1000px) / 2 + 16px), env(safe-area-i
 /* ===== ポップアップ（共通ルール「アプリのポップアップの動きと操作」） ===== */
 .sh-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:60;transition:background-color .25s ease}
 .sh-ov.lv2{z-index:70}
-.sh{background:#fff;border-radius:14px;width:100%;max-width:760px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.25);transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s ease,height .25s ease}
+.sh{background:#fff;border-radius:14px;width:100%;max-width:760px;max-height:calc(100vh - 32px);min-height:min(var(--shmin,0px),100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.25);transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s ease,height .25s ease}
 .sh-ov.lv2 .sh{max-width:520px}
 .sh-grab{display:none}
 .sh-head{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 8px;border-bottom:1px solid #eee;flex:none;touch-action:none}

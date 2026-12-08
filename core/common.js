@@ -128,20 +128,18 @@ function sheetOpen(lv, title, body, foot, onClose, menu){
         <div class="sh-title"></div><button type="button" class="sh-btn sh-menu" aria-label="メニュー" style="display:none">${ic("menu")}</button><button type="button" class="sh-btn sh-x" aria-label="閉じる" onclick="sheetClose(${lv}, true)">${ic("close")}</button></div>
       <div class="sh-body"></div><div class="sh-foot"></div></div></div>`;
     const ov = host.firstElementChild;
-    SH[lv] = { ov: ov, box: ov.firstElementChild, title: title, timer: null, closing: false, onClose: onClose || null };
+    SH[lv] = { ov: ov, box: ov.firstElementChild, title: title, timer: null, closing: false, onClose: onClose || null, minH: 0, dragging: false };
     ov.addEventListener("click", e => { if(e.target === ov) sheetClose(lv, true); });
     sheetDrag(lv);
+    sheetKeepHeight(lv);
     if(!lessMotion()){ ov.classList.add("in"); requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.remove("in"))); }
   }
   const s = SH[lv];
-  const sameTitle = swap && s.title === title;
   s.title = title; s.onClose = onClose || s.onClose; s.closing = false;
   const h0 = swap ? s.box.getBoundingClientRect().height : 0;
-  if(!sameTitle) s.box.style.minHeight = ""; // しぼりこみで固定した高さは、別の画面に入れ替えたら外す（同じ画面の描き直しでは残す）
-  // 「保存しています…」のような読み込み中の1行に入れ替えるときは、元の高さのままにする（急に小さくなって見にくいため）
-  if(swap && h0 && /class="loading/.test(body) && body.length < 400) s.box.style.minHeight = h0 + "px";
+  // 開いているあいだは高さを縮めない（sheetKeepHeight）。中身を入れ替えても、今より大きくなるときだけ伸ばす
   // 初めから読み込み中の1行だけのとき（「作成中…」など）は、そのあとに出る完了の画面と同じくらいの高さにしておく（大きさが変わって見にくいため）
-  else if(!swap && /class="loading/.test(body) && body.length < 400) s.box.style.minHeight = "min(46vh, 480px)";
+  if(!swap && /class="loading/.test(body) && body.length < 400) s.box.style.setProperty("--shmin", "min(46vh, 480px)");
   s.box.querySelector(".sh-title").innerHTML = title || "";
   const mb = s.box.querySelector(".sh-menu");
   if(menu){ mb.setAttribute("onclick", menu); mb.style.display = ""; } else { mb.removeAttribute("onclick"); mb.style.display = "none"; }
@@ -151,6 +149,22 @@ function sheetOpen(lv, title, body, foot, onClose, menu){
   restoreDraft(lv);
   if(swap) sheetGrow(s.box, h0);
   return s.box;
+}
+/** 開いているあいだ、ポップアップの高さを縮めない（大きくなるときだけ伸ばす）。閉じて開き直すと元に戻る
+ *  【理由】中身（保存中の表示・しぼりこみ・タブの切り替え・入れ替えた画面）に合わせて高さが伸び縮みすると、
+ *  ボタンや入力欄の位置が行ったり来たりして使いにくい（ひろみんの指摘）。共通仕様「ポップアップの高さ」
+ *  一度いちばん大きくなった高さを --shmin に覚え、CSSの min-height にする（画面より大きくはしない）。
+ *  画面いっぱいのとき・指でスライドしているあいだの高さは覚えない（元の大きさに戻せなくなるため） */
+function sheetKeepHeight(lv){
+  const s = SH[lv], box = s.box;
+  if(typeof ResizeObserver === "undefined") return;
+  const ro = new ResizeObserver(() => {
+    if(!box.isConnected){ ro.disconnect(); return; }
+    if(s.dragging || s.closing || box.classList.contains("full")) return;
+    const h = Math.round(box.getBoundingClientRect().height);
+    if(h > s.minH + 1){ s.minH = h; box.style.setProperty("--shmin", h + "px"); }
+  });
+  ro.observe(box);
 }
 /** 閉じる。byUser＝人が閉じたとき（書きかけを残す） */
 function sheetClose(lv, byUser){
@@ -205,7 +219,7 @@ function sheetDrag(lv){
   let y0 = 0, t0 = 0, h0 = 0, dy = 0, on = false;
   const start = e => {
     if(!isPhone() || e.target.closest(".sh-btn")) return;
-    on = true; dy = 0; y0 = e.touches[0].clientY; t0 = Date.now(); h0 = box.getBoundingClientRect().height;
+    on = true; s.dragging = true; dy = 0; y0 = e.touches[0].clientY; t0 = Date.now(); h0 = box.getBoundingClientRect().height;
     box.style.transition = "none"; ov.style.transition = "none";
   };
   const move = e => {
@@ -219,7 +233,7 @@ function sheetDrag(lv){
     e.preventDefault();
   };
   const end = () => {
-    if(!on) return; on = false;
+    if(!on) return; on = false; setTimeout(() => { s.dragging = false; }, 350); // 元の高さに戻る動きが終わるまで覚えない
     const fast = Date.now() - t0 < 250 && Math.abs(dy) > 30;
     box.style.transition = ""; ov.style.transition = "";
     if(dy > 90 || (fast && dy > 0)){ box.style.transform = ""; ov.style.backgroundColor = ""; return sheetClose(lv, true); }
@@ -275,11 +289,4 @@ function modal(html){
 }
 function closeModal(){ sheetClose(2, false); }
 
-// しぼりこみの欄に触れたら、そのときのポップアップの高さで固定する（候補が減っても急に縮まないように）
-// 【理由】検索で候補が少なくなると、下から出ているポップアップが急に小さくなって見にくい（ひろみんの指摘）
-document.addEventListener("focusin", e => {
-  const el = e.target;
-  if(!el || el.tagName !== "INPUT" || !/しぼりこ|検索|探す/.test(el.placeholder || "")) return;
-  const box = el.closest(".sh"); if(!box || box.style.minHeight) return;
-  box.style.minHeight = box.getBoundingClientRect().height + "px";
-});
+// （しぼりこみの欄で高さを固定していた処理は、sheetKeepHeight に含めた：開いているあいだは縮まない）
