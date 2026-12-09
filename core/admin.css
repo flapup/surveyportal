@@ -391,3 +391,7 @@
 .form-meter .omtr{margin:0 0 20px}
 /* メンバー回答状況のメーター：タイルの並び（gap 16px）と同じ間をあける。スマホでタイルが縦に並んだときに、すぐ上のタイルとくっつかないように */
 .dash-meter .omtr{margin:16px 0 0}
+/* スプレッドシートを開くボタン（一覧のカード・回答一覧の上）：メニューの外に出したボタン */
+a.mini{text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.acts{align-items:center}
+.li .mini.sheetbtn{flex:0 0 auto}

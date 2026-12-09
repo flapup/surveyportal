@@ -932,7 +932,9 @@ function tagHtml(s){
 /** 各行のボタン。よく使うボタンを1つだけ出し、ほかは「その他 ▾」のメニューにまとめる */
 /** カードの右上のメニューボタン（≡）。押すと「その他」の中身を出す */
 function actsHtml(s){
-  return `<button type="button" class="cardmenu" aria-label="メニュー" title="メニュー" onclick="openActMenu(event,'${s.id}')">${ic("menu")}</button>`;
+  // スプレッドシートはメニューの中ではなく、外に出したボタンで開く（ひろみんの指定）
+  const sheet = s.sheetUrl ? `<a class="mini gray sheetbtn" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener" title="回答のスプレッドシートを開く">${ic("file")}スプレッドシート</a>` : "";
+  return sheet + `<button type="button" class="cardmenu" aria-label="メニュー" title="メニュー" onclick="openActMenu(event,'${s.id}')">${ic("menu")}</button>`;
 }
 /** カードを押したら回答一覧を開く（中のボタンを押したときは、そのボタンの動きだけ） */
 function cardOpen(ev, id){
@@ -956,7 +958,6 @@ function actMenuItems(s){
   items.push(it("editSurvey", ic("pencil") + "編集"));
   items.push(it("toggleSecret", s.secret ? ic("unlock") + "回答を表示に戻す" : ic("lock") + "回答を非表示にする"));
   if(s.status !== "締め切り" && s.editUrl) items.push(it("editQuestions", ic("file") + "質問を編集"));
-  if(s.sheetUrl) items.push(it("openSheet", ic("file") + "スプレッドシートを開く"));
   if(s.status !== "締め切り" && s.editUrl) items.push(it("addEditorModal", ic("pencil") + "質問を編集できる人を足す"));
   if((s.status === "受付中" || s.status === "公開待ち") && s.editUrl) items.push(it("restoreKeyQ", ic("undo") + "消してはいけない設問を戻す"));
   items.push(it("duplicate", ic("copy") + "複製"));
@@ -1473,7 +1474,7 @@ function renderDetail(id){
   const rn = s ? roleName(s.roleId) : "";
   sheetOpen(1, esc(m.title), `
     <div class="dtitle dtitle-pop">${m.status === "受付中" ? `<button class="mini gray dact" title="締め切り（${fmtDl(m.deadline)}）を過ぎると自動で締め切られます。早めに締めたいときに押してください" onclick="closeSurvey('${id}')">${ic("lock")}締め切る</button>`
-      : m.status === "締め切り" ? `<button class="mini gray dact" onclick="reopen('${id}')">${ic("unlock")}受付を再開する</button>` : ""}${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}<span class="unit">${unitLabel(m.unit)}</span>${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s && targetLabel(s) ? `<span class="tgtr">${ic("users")}対象：${esc(targetLabel(s))}</span>` : ""}</span></div>
+      : m.status === "締め切り" ? `<button class="mini gray dact" onclick="reopen('${id}')">${ic("unlock")}受付を再開する</button>` : ""}${s && s.sheetUrl ? `<a class="mini gray dact" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener">${ic("file")}スプレッドシートを開く</a>` : ""}${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}<span class="unit">${unitLabel(m.unit)}</span>${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s && targetLabel(s) ? `<span class="tgtr">${ic("users")}対象：${esc(targetLabel(s))}</span>` : ""}</span></div>
     <div class="dmeta">
       <div class="dm"><span class="dm-l">締め切り</span><span class="dm-v">${fmtDl(m.deadline)}</span></div>
       <div class="dm"><span class="dm-l">役職</span><span class="dm-v">${rn ? esc(rn) : '<span class="muted">未設定</span>'}</span></div>
