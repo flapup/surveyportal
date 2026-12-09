@@ -381,7 +381,8 @@ function createFormHtml(withBtn){
       <div class="form-meter">${openMeterHtml()}</div>
       <div class="form-grid">
         <div><label>タイトル <span class="req">必須</span></label><input id="ttl" placeholder="例：11月 定例会の満足度アンケート" oninput="checkReady()"></div>
-        <div><label class="lb-row"><span>公開日時</span><a href="#" class="pubclr" onclick="clearPub();return false;">空にする</a></label><input id="pub" type="datetime-local" onfocus="fillPubNow()" onclick="fillPubNow()" onchange="checkReady()" oninput="checkReady()"><small class="field-note">空ならすぐ公開します</small></div>
+        <div><label>公開のしかた</label>${pubModeSelect("pubMode", "onPubMode('pubMode','pubWrap')")}
+          <div id="pubWrap" hidden><label class="lb-row"><span>公開日時 <span class="req">必須</span></span></label><input id="pub" type="datetime-local" onfocus="fillPubNow()" onclick="fillPubNow()" onchange="checkReady()" oninput="checkReady()"></div></div>
         <div><label>締め切り <span class="req">必須</span></label><input id="dl" type="date" min="${todayStr()}" onchange="checkReady()" oninput="checkReady()"></div>
       </div>
       <div class="form-grid">
@@ -428,6 +429,7 @@ function missingItems(){
   if(!v("unit")) miss.push("回答の単位");
   if(ROLES.length && !v("role")) miss.push("役職");
   if(!v("author").trim()) miss.push("作成者");
+  if(v("pubMode") === "at" && !v("pub")) miss.push("公開日時");
   if(document.getElementById("editorEmail") && !v("editorEmail").trim()) miss.push("質問を編集する人");
   return miss;
 }
@@ -436,12 +438,29 @@ function checkReady(){
   if(!btn) return;
   authorPick(); // 作成欄を描いたとき、選んでいる役職の担当を候補に出す
   const miss = missingItems();
-  const names = { ttl: "タイトル", dl: "締め切り", unit: "回答の単位", role: "役職", author: "作成者", editorEmail: "質問を編集する人" };
+  const names = { ttl: "タイトル", dl: "締め切り", unit: "回答の単位", role: "役職", author: "作成者", editorEmail: "質問を編集する人", pub: "公開日時" };
   Object.keys(names).forEach(k => { const el = document.getElementById(k); if(el) el.classList.toggle("blank", miss.includes(names[k])); });
   const pub = document.getElementById("pub");
-  if(pub) pub.classList.toggle("blank", !pub.value); // 公開日時は任意だが、空のときはほかの欄と同じく薄い黄色にする
+  if(pub) pub.classList.toggle("blank", !pub.value); // 「日時を決めて公開」のときは必須
   btn.disabled = miss.length > 0;
   if(msg){ msg.style.display = miss.length ? "" : "none"; msg.textContent = "必要事項をすべて入力してください（未入力：" + miss.join("・") + "）"; }
+}
+// ----- 公開のしかた -----
+// 【理由】公開日時が空だと作ったとたんに公開され、質問を作っている途中なのに回答する人の画面に出てしまっていた（くらわんかっ！の要望）。
+//  初期値を「あとで手で公開する」にして、質問を作り終えてから「今すぐ公開」を押す流れにした。
+function pubModeSelect(id, onch){
+  return `<select id="${id}" onchange="${onch}">
+    <option value="manual">質問を作ってから、手で公開する（おすすめ）</option>
+    <option value="at">日時を決めて、自動で公開する</option>
+    <option value="now">作ったら、すぐ公開する</option></select>
+    <small class="field-note" id="${id}Note">「公開待ち」で作ります。質問を足し終わったら、一覧の「今すぐ公開」を押してください。</small>`;
+}
+function onPubMode(selId, wrapId){
+  const m = (document.getElementById(selId) || {}).value, w = document.getElementById(wrapId), n = document.getElementById(selId + "Note");
+  if(w) w.hidden = m !== "at";
+  if(n) n.textContent = m === "manual" ? "「公開待ち」で作ります。質問を足し終わったら、一覧の「今すぐ公開」を押してください。"
+    : m === "at" ? "決めた日時になると、自動で公開します（15分ほど遅れることがあります）。" : "作ったとたんに公開され、回答する人の画面に出ます。質問をあとから足すときは気をつけてください。";
+  checkReady();
 }
 /** 公開日時の欄を開いたとき、空なら今の日時を入れておく（そこから選び直せる） */
 function fillPubNow(){
@@ -933,6 +952,7 @@ function actMenuItems(s){
   if(s.status === "受付中" && !s.optional) items.push(it("copyRemind", ic("bell") + "リマインド文"));
   if((s.status === "受付中" || s.status === "公開待ち") && s.formUrl) items.push(it("formLinkModal", ic("link") + "フォームのURLをコピー"));
   if(s.status === "締め切り") items.push(it("reopen", ic("undo") + "受付を再開"));
+  if(s.status === "受付中") items.push(it("unpublish", ic("undo") + "公開待ちに戻す"));
   items.push(it("editSurvey", ic("pencil") + "編集"));
   items.push(it("toggleSecret", s.secret ? ic("unlock") + "回答を表示に戻す" : ic("lock") + "回答を非表示にする"));
   if(s.status !== "締め切り" && s.editUrl) items.push(it("editQuestions", ic("file") + "質問を編集"));
@@ -1130,7 +1150,8 @@ function openFullModal(what){
 async function createSurvey(){
   if(missingItems().length){ checkReady(); return; }
   const p = { title: document.getElementById("ttl").value.trim(), deadline: document.getElementById("dl").value,
-    publishAt: document.getElementById("pub").value, unit: document.getElementById("unit").value,
+    publishMode: (document.getElementById("pubMode") || {}).value || "manual",
+    publishAt: (document.getElementById("pubMode") || {}).value === "at" ? document.getElementById("pub").value : "", unit: document.getElementById("unit").value,
     author: document.getElementById("author").value.trim(), roleId: document.getElementById("role").value,
     ki: Number(document.getElementById("kiSel").value) || CUR_KI, allowGuest: !!(document.getElementById("guest") || {}).checked,
     secret: !!(document.getElementById("secret") || {}).checked, optional: !!(document.getElementById("optional") || {}).checked,
@@ -1138,7 +1159,7 @@ async function createSurvey(){
   if(p.deadline < todayStr()){ toast("締め切りは今日以降の日付にしてください"); return; }
   p.targetRoleIds = tgtValue("ct");
   if(p.targetRoleIds === null){ toast("対象の役職を1つ以上選んでください"); return; }
-  if(openFull() && (!p.publishAt || new Date(p.publishAt) <= new Date()) && !confirm(`受付中のアンケートが上限（${OPEN_LIMIT}件）のため、すぐには公開できません。\n「公開待ち」で作成して、受付中のアンケートを締め切ってから公開しますか？`)) return;
+  if(p.publishMode !== "manual" && openFull() && (!p.publishAt || new Date(p.publishAt) <= new Date()) && !confirm(`受付中のアンケートが上限（${OPEN_LIMIT}件）のため、すぐには公開できません。\n「公開待ち」で作成して、受付中のアンケートを締め切ってから公開しますか？`)) return;
   localStorage.setItem(AUTHOR_KEY, p.author); localStorage.setItem(EDITOR_KEY, p.editorEmail);
   const btn = document.getElementById("createBtn"); btn.disabled = true;
   modal(`<h3 style="margin-top:0">作成中…</h3><div class="loading">Googleフォームを作成しています。30秒ほどお待ちください。</div>`);
@@ -1154,7 +1175,7 @@ async function createSurvey(){
       if(!ok){ modal(`<h3 style="margin-top:0">作成できたか分かりません</h3>${netNotFoundHtml("作成")}<button class="btn gray" onclick="closeModal()">閉じる</button>`); checkReady(); return; }
       r = { status: s.status, editUrl: s.editUrl || "", full: s.status === "公開待ち" && openFull() };
     }
-    doneModal("作成が完了しました", (r.status === "受付中" ? "受付を開始しました。" : r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。受付中のアンケートを締め切ってから「今すぐ公開」を押してください。` : "公開日時まで「公開待ち」になります。") + `（${p.ki}期のアンケートとして登録しました）` + editorsNote(r.editors), r.editUrl);
+    doneModal("作成が完了しました", (r.status === "受付中" ? "受付を開始しました。" : p.publishMode === "manual" ? "「公開待ち」で作りました。フォームに質問を足し終わったら、一覧の「今すぐ公開」を押してください。" : r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。受付中のアンケートを締め切ってから「今すぐ公開」を押してください。` : "公開日時まで「公開待ち」になります。") + `（${p.ki}期のアンケートとして登録しました）` + editorsNote(r.editors), r.editUrl);
     ["ttl", "dl", "pub", "unit"].forEach(k => { const el = document.getElementById(k); if(el) el.value = ""; });
     const gc = document.getElementById("guest"); if(gc) gc.checked = false;
     const ks = document.getElementById("kiSel"); if(ks) ks.value = CUR_KI;
@@ -1200,12 +1221,12 @@ function finishFormEdit(){
   view = null; load();
 }
 async function runAction(label, fn, args){
-  modal(`<div class="loading">${label}中…</div>`);
+  modal(`<div class="loading">${label}${/戻$/.test(label) ? "しています" : "中"}…</div>`);
   try { await api.apply(null, [fn].concat(args)); closeModal(); if(DETAIL) sheetClose(1); toast(label + "しました"); view = null; load(); }
   catch(e){
     // 通信が切れたときは、一覧を読み直して、状態が変わっていれば済んだとみなす
     const id = args[0];
-    const done = { apiPublishNow: s => s && s.status === "受付中", apiReopen: s => s && s.status === "受付中", apiClose: s => s && isClosed(s), apiDelete: s => !s }[fn];
+    const done = { apiPublishNow: s => s && s.status === "受付中", apiReopen: s => s && s.status === "受付中", apiClose: s => s && isClosed(s), apiDelete: s => !s, apiUnpublish: s => s && s.status === "公開待ち" }[fn];
     if(e.netLost && done){
       const ok = await netVerify(async () => { const list = await api("apiAdminList"); DATA = list; store.set(LIST_KEY, DATA); return done(list.find(s => s.id === id)); }, label);
       if(ok){ closeModal(); if(DETAIL) sheetClose(1); toast(`通信が切れましたが、${label}できていました`); view = null; load(); return; }
@@ -1219,6 +1240,14 @@ function publishNow(id){
   const s = find(id);
   if(openFull()) return openFullModal("公開する");
   if(confirm(`「${s.title}」を今すぐ公開しますか？\n公開した時点の在籍メンバーが対象になります。`)) runAction("公開", "apiPublishNow", [id]);
+}
+/** 受付中を公開待ちに戻す（回答が0件のときだけ）。質問を作っている途中で公開してしまったとき用 */
+function unpublish(id){
+  const s = find(id);
+  modal(`<h3 style="margin-top:0">${ic("undo")}公開待ちに戻す</h3><p>${esc(s.title)}</p>
+    <p>受付を止めて「公開待ち」に戻します。回答する人の画面には出なくなります。</p>
+    <p class="muted">戻せるのは、回答が1件も届いていないときだけです。戻すと公開日時は空になるので、質問を直し終わったら「今すぐ公開」を押すか、「編集」で公開日時を入れてください。</p>
+    <button class="btn" onclick="runAction('公開待ちに戻', 'apiUnpublish', ['${id}'])">公開待ちに戻す</button> <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
 }
 function closeSurvey(id){
   const s = find(id);
@@ -1242,16 +1271,19 @@ function duplicate(id){
     <label>役職</label>${roleSelect("dr", s.roleId || (tab !== "all" && tab !== "none" ? tab : ""))}
     <label>${ic("calendar")}期</label>${kiSelect("dk", CUR_KI)}
     <label>締め切り</label><input id="dd" type="date" min="${todayStr()}">
-    <label>公開日時（空ならすぐ公開）</label><input id="dp" type="datetime-local">
+    <label>公開のしかた</label>${pubModeSelect("dm", "onPubMode('dm','dpWrap')")}
+    <div id="dpWrap" hidden><label>公開日時</label><input id="dp" type="datetime-local"></div>
     ${editorFieldHtml("de")}
     <button class="btn" onclick="doDuplicate('${id}')">複製する</button> <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
 }
 async function doDuplicate(id){
   const p = { title: document.getElementById("dt").value.trim(), deadline: document.getElementById("dd").value,
-    publishAt: document.getElementById("dp").value, author: localStorage.getItem(AUTHOR_KEY) || "", roleId: document.getElementById("dr").value,
+    publishMode: document.getElementById("dm").value,
+    publishAt: document.getElementById("dm").value === "at" ? document.getElementById("dp").value : "", author: localStorage.getItem(AUTHOR_KEY) || "", roleId: document.getElementById("dr").value,
     ki: Number(document.getElementById("dk").value) || CUR_KI, editorEmail: ((document.getElementById("de") || {}).value || "").trim() };
   localStorage.setItem(EDITOR_KEY, p.editorEmail);
   if(!p.title || !p.deadline){ toast("タイトルと締め切りを入れてください"); return; }
+  if(p.publishMode === "at" && !p.publishAt){ toast("公開日時を入れてください"); return; }
   if(!p.editorEmail){ toast("質問を編集する人のGoogleアカウントを入れてください"); const el = document.getElementById("de"); if(el) el.focus(); return; }
   modal(`<h3 style="margin-top:0">複製中…</h3><div class="loading">Googleフォームを複製しています。30秒ほどお待ちください。</div>`);
   const beforeIds = new Set(DATA.map(s => s.id));
@@ -1266,7 +1298,7 @@ async function doDuplicate(id){
       if(!ok){ modal(`<h3 style="margin-top:0">複製できたか分かりません</h3>${netNotFoundHtml("複製")}<button class="btn gray" onclick="closeModal()">閉じる</button>`); return; }
       r = { editUrl: s.editUrl || "", full: s.status === "公開待ち" && openFull() };
     }
-    doneModal("複製が完了しました", `${r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。` : ""}質問は元のアンケートから引き継いでいます。（${p.ki}期のアンケートとして登録しました）${editorsNote(r.editors)}`, r.editUrl);
+    doneModal("複製が完了しました", `${r.full ? `受付中のアンケートが上限（${OPEN_LIMIT}件）のため「公開待ち」にしました。` : ""}${p.publishMode === "manual" ? "「公開待ち」で作りました。質問を直し終わったら、一覧の「今すぐ公開」を押してください。" : ""}質問は元のアンケートから引き継いでいます。（${p.ki}期のアンケートとして登録しました）${editorsNote(r.editors)}`, r.editUrl);
     view = null; load();
   } catch(e){
     modal(`<h3 style="margin-top:0">複製できませんでした</h3><p>${esc(errMsg(e))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`);
