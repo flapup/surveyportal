@@ -956,6 +956,7 @@ function actMenuItems(s){
   items.push(it("editSurvey", ic("pencil") + "編集"));
   items.push(it("toggleSecret", s.secret ? ic("unlock") + "回答を表示に戻す" : ic("lock") + "回答を非表示にする"));
   if(s.status !== "締め切り" && s.editUrl) items.push(it("editQuestions", ic("file") + "質問を編集"));
+  if(s.sheetUrl) items.push(it("openSheet", ic("file") + "スプレッドシートを開く"));
   if(s.status !== "締め切り" && s.editUrl) items.push(it("addEditorModal", ic("pencil") + "質問を編集できる人を足す"));
   if((s.status === "受付中" || s.status === "公開待ち") && s.editUrl) items.push(it("restoreKeyQ", ic("undo") + "消してはいけない設問を戻す"));
   items.push(it("duplicate", ic("copy") + "複製"));
@@ -1057,6 +1058,7 @@ document.addEventListener("keydown", e => { if(e.key === "Escape") closeActMenu(
 window.addEventListener("scroll", closeActMenu, true);
 window.addEventListener("resize", closeActMenu);
 /** 質問を編集（フォームの編集画面を小さいウィンドウで開く） */
+function openSheet(id){ const s = find(id); if(s && s.sheetUrl) window.open(s.sheetUrl, "_blank", "noopener"); }
 function editQuestions(id){ const s = find(id); if(s && s.editUrl) openFormWin(s.editUrl); }
 function rowHtml(s){
   const kiTag = kiView === "all" || kiOf(s) !== CUR_KI ? `<span class="ki">${kiOf(s)}期</span>` : "";
@@ -1489,7 +1491,7 @@ function renderDetail(id){
       ${qHtml ? `<div class="sum">${qHtml}</div>` : ""}${tHtml}
       <p class="muted">修正された回答は、最新の内容で集計しています。新しい回答が届くと、集計も自動で新しくなります。フォームに質問を足したあとは、下のボタンで作り直してください。</p>
       <button class="btn gray sm" onclick="openDetail('${id}', true)">${ic("refresh")}集計を作り直す</button>
-      <button class="btn sm" onclick="csvExport('${id}')">${ic("download")}CSVで出力</button></div>
+      ${sheetBtn(id)}<button class="btn sm" onclick="csvExport('${id}')">${ic("download")}CSVで出力</button></div>
     ${respPanelHtml(m, id)}`, "", null, `openActMenu(event,'${id}')`);
 }
 // ----- 編集（役職・期・回答の単位） -----
@@ -1576,6 +1578,12 @@ function toCsv(rows){
   return rows.map(r => r.map(v => { const t = String(v ?? ""); return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(",")).join("\r\n");
 }
 /** 回答をCSVにして、ダウンロードとコピーのボタンを出す */
+/** 回答のスプレッドシートを開くボタン（作ってあるときだけ）。
+ *  【理由】くらわんかっ！では参加・不参加の一覧をスプレッドシートで見ていた。「回答状況」には未回答の人も並ぶ（GAS 回答シート.gs） */
+function sheetBtn(id){
+  const s = find(id);
+  return s && s.sheetUrl ? `<a class="btn sm" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener">${ic("file")}スプレッドシートを開く</a> ` : "";
+}
 async function csvExport(id){
   modal(`<h3 style="margin-top:0">CSVを作っています…</h3><div class="loading">少しお待ちください</div>`);
   try {
@@ -2147,7 +2155,7 @@ function openTileList(kind){
 // ----- 回答の詳細（回答一覧のいちばん下。1人1行のカード、押すとその人の答えを全部出す） -----
 let showResp = true, RESP_Q = "";
 function respPanelHtml(m, id){
-  const btns = `<div class="resp-btns"><button class="btn gray sm" onclick="openDetail('${id}', true)">${ic("refresh")}集計を作り直す</button> <button class="btn sm" onclick="csvExport('${id}')">${ic("download")}CSVで出力</button></div>`;
+  const btns = `<div class="resp-btns"><button class="btn gray sm" onclick="openDetail('${id}', true)">${ic("refresh")}集計を作り直す</button> ${sheetBtn(id)}<button class="btn sm" onclick="csvExport('${id}')">${ic("download")}CSVで出力</button></div>`;
   if(!m.responses) return `<div class="panel"><h2>回答の詳細</h2><p class="muted">「集計を作り直す」を押すと表示されます。</p>${btns}</div>`;
   const list = m.responses, n = list.length;
   return `<div class="panel fold resp"><details ${showResp ? "open" : ""} ontoggle="showResp=this.open"><summary><span class="sl">${ic("file")}回答の詳細<span class="cnt">（${n}件）</span></span></summary><div class="in">
