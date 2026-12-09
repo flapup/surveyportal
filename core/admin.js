@@ -937,6 +937,7 @@ function actMenuItems(s){
   items.push(it("toggleSecret", s.secret ? ic("unlock") + "回答を表示に戻す" : ic("lock") + "回答を非表示にする"));
   if(s.status !== "締め切り" && s.editUrl) items.push(it("editQuestions", ic("file") + "質問を編集"));
   if(s.status !== "締め切り" && s.editUrl) items.push(it("addEditorModal", ic("pencil") + "質問を編集できる人を足す"));
+  if((s.status === "受付中" || s.status === "公開待ち") && s.editUrl) items.push(it("restoreKeyQ", ic("undo") + "消してはいけない設問を戻す"));
   items.push(it("duplicate", ic("copy") + "複製"));
   items.push("hr");
   items.push(it("removeSurvey", ic("trash") + "削除", "danger"));
@@ -1401,12 +1402,16 @@ function unansHtml(m){
         ${ld && ld.name ? `<span class="ug-ld"><span class="hw-lb">班長</span>${esc(ld.name)}<em class="${ld.answered ? "ok" : "ng"}">${ld.answered ? "回答済み" : "未回答"}</em></span>` : k === "班なし" || k === "未所属" ? "" : '<span class="ug-ld none">班長なし</span>'}</summary>
         <div class="ug-n">${groups[k].map(n => `<span class="${ld && ld.name === n ? "lead" : ""}">${ld && ld.name === n ? '<span class="hw-lb">班長</span>' : ""}${esc(n)}</span>`).join("")}</div></details>`; }).join("") + `</div>`;
 }
-/** 「お名前」の質問をフォームに戻す（作った人が消してしまったとき） */
-async function restoreNameQ(id){
-  modal(`<div class="loading">「お名前」の質問を戻しています…</div>`);
+/** 消してはいけない設問（「お名前」、班ごとは「班」も）をフォームに戻す。作っている途中にうっかり消したときに、自分で戻せるようにする */
+async function restoreKeyQ(id){
+  const s = find(id);
+  modal(`<div class="loading">消してはいけない設問を確かめています…</div>`);
   try {
-    await api("apiRestoreNameQuestion", id);
-    modal(`<h3 style="margin-top:0">${ic("check")}戻しました</h3><p>フォームの1問目に「お名前」（在籍中のメンバーのプルダウン）を戻しました。これから届く回答は、名前で数えられます。戻す前に届いた回答は名前が空のままです。</p><p class="muted">「お名前」の質問は、消したり見出しを変えたりしないよう、作った人に伝えてください。</p><button class="btn gray" onclick="closeModal();openDetail('${id}', true)">閉じる</button>`);
+    const r = await api("apiRestoreKeyQuestions", id);
+    const q = (r.fixed || []).map(x => `「${esc(x)}」`).join("と");
+    modal(r.fixed && r.fixed.length
+      ? `<h3 style="margin-top:0">${ic("check")}戻しました</h3><p>${q}の設問をフォームに戻しました。フォームの編集画面を開いている場合は、読み込み直すと出てきます。</p><p class="muted">この設問は回答の集計に使うので、消したり、見出しや選択肢を変えたりしないでください。質問はその下に足してください。</p><button class="btn gray" onclick="closeModal();if(DETAIL)openDetail('${id}', true)">閉じる</button>`
+      : `<h3 style="margin-top:0">${ic("check")}そろっています</h3><p>消してはいけない設問（${s && s.unit === "班ごと" ? "「班」と「お名前」" : "「お名前」"}）は、フォームにそろっています。戻すものはありませんでした。</p><p class="muted">見出しや選択肢を変えてしまったときは、変えた設問を消してからもう一度押すと、元の形で戻ります。</p><button class="btn gray" onclick="closeModal()">閉じる</button>`);
   } catch(e){
     modal(`<p>戻せませんでした：${esc(errMsg(e))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`);
   }
@@ -1439,7 +1444,7 @@ function renderDetail(id){
       <div class="dm"><span class="dm-l">締め切り</span><span class="dm-v">${fmtDl(m.deadline)}</span></div>
       <div class="dm"><span class="dm-l">役職</span><span class="dm-v">${rn ? esc(rn) : '<span class="muted">未設定</span>'}</span></div>
     </div>
-    ${m.noNameQuestion ? `<div class="panel" style="border-left:4px solid var(--red);background:#fdf3f2"><b>フォームの「お名前」の質問が見つかりません。</b><br>消されたか、見出しが変えられています。このままでは、だれの回答か分からず回答率に入りません。${m.unit === "班ごと" ? "いまは「班」の質問の答えから班を決めて数えています。" : ""}<br><button class="btn sm" style="margin-top:8px" onclick="restoreNameQ('${id}')">${ic("undo")}「お名前」の質問を1問目に戻す</button></div>` : ""}
+    ${m.noNameQuestion ? `<div class="panel" style="border-left:4px solid var(--red);background:#fdf3f2"><b>フォームの「お名前」の質問が見つかりません。</b><br>消されたか、見出しが変えられています。このままでは、だれの回答か分からず回答率に入りません。${m.unit === "班ごと" ? "いまは「班」の質問の答えから班を決めて数えています。" : ""}<br><button class="btn sm" style="margin-top:8px" onclick="restoreKeyQ('${id}')">${ic("undo")}消してはいけない設問を戻す</button></div>` : ""}
     ${s && s.optional ? `<div class="panel" style="text-align:center"><div class="donut opt"><span class="opt-num">${m.answered + (m.guest || 0)}</span><span class="opt-unit">${unitW}</span></div>
       <div class="muted">回答は任意のアンケートです。答えた${m.unit === "班ごと" ? "班" : "人"}の数だけを出しています${m.guest ? `（うちリスト外 ${m.guest}件）` : ""}</div></div>`
     : `<div class="panel" style="text-align:center"><div class="donut">${m.rate}%</div>
