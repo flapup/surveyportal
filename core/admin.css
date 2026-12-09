@@ -210,7 +210,8 @@
 .resp-av{font-size:15px;color:var(--title);white-space:normal;word-break:break-word}
 
 /* 集計・回答の詳細の下のボタン：同じ形・同じ大きさで1行に並べる */
-.resp-btns{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;max-width:520px}
+.resp-btns{margin-top:12px;display:flex;gap:8px;max-width:520px}
+.resp-btns .btn{flex:1 1 auto}
 .resp-btns .btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;text-decoration:none;padding:9px 6px;min-width:0}
 .resp-btns .btn .ic{margin:0;flex:none}
 .dtitle-pop{position:relative}
