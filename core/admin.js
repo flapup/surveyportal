@@ -1478,7 +1478,7 @@ function renderDetail(id){
   const rn = s ? roleName(s.roleId) : "";
   sheetOpen(1, esc(m.title), `
     <div class="dtitle dtitle-pop">${m.status === "受付中" ? `<button class="mini gray dact" title="締め切り（${fmtDl(m.deadline)}）を過ぎると自動で締め切られます。早めに締めたいときに押してください" onclick="closeSurvey('${id}')">${ic("lock")}締め切る</button>`
-      : m.status === "締め切り" ? `<button class="mini gray dact" onclick="reopen('${id}')">${ic("unlock")}受付を再開する</button>` : ""}${s && s.sheetUrl ? `<a class="mini gray dact" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener">${ic("sheet")}スプレッドシートを開く</a>` : ""}${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}<span class="unit">${unitLabel(m.unit)}</span>${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s && targetLabel(s) ? `<span class="tgtr">${ic("users")}対象：${esc(targetLabel(s))}</span>` : ""}</span></div>
+      : m.status === "締め切り" ? `<button class="mini gray dact" onclick="reopen('${id}')">${ic("unlock")}受付を再開する</button>` : ""}${s && s.sheetUrl ? `<a class="mini gray dact dsheet" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener" title="回答のスプレッドシートを開く" aria-label="回答のスプレッドシートを開く">${ic("sheet")}</a>` : ""}${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}<span class="unit">${unitLabel(m.unit)}</span>${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s && targetLabel(s) ? `<span class="tgtr">${ic("users")}対象：${esc(targetLabel(s))}</span>` : ""}</span></div>
     <div class="dmeta">
       <div class="dm"><span class="dm-l">締め切り</span><span class="dm-v">${fmtDl(m.deadline)}</span></div>
       <div class="dm"><span class="dm-l">役職</span><span class="dm-v">${rn ? esc(rn) : '<span class="muted">未設定</span>'}</span></div>
@@ -1495,8 +1495,7 @@ function renderDetail(id){
       ${m.questions.length ? "" : `<div class="empty">お名前以外の質問がまだありません。フォームの編集画面から質問を足してください。</div>`}
       ${qHtml ? `<div class="sum">${qHtml}</div>` : ""}${tHtml}
       <p class="muted">修正された回答は、最新の内容で集計しています。新しい回答が届くと、集計も自動で新しくなります。フォームに質問を足したあとは、下のボタンで作り直してください。</p>
-      <button class="btn gray sm" onclick="openDetail('${id}', true)">${ic("refresh")}集計を作り直す</button>
-      ${sheetBtn(id)}<button class="btn sm" onclick="csvExport('${id}')">${ic("download")}CSVで出力</button></div>
+      ${respBtns(id)}</div>
     ${respPanelHtml(m, id)}`, "", null, `openActMenu(event,'${id}')`);
 }
 // ----- 編集（役職・期・回答の単位） -----
@@ -1583,11 +1582,15 @@ function toCsv(rows){
   return rows.map(r => r.map(v => { const t = String(v ?? ""); return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(",")).join("\r\n");
 }
 /** 回答をCSVにして、ダウンロードとコピーのボタンを出す */
-/** 回答のスプレッドシートを開くボタン（作ってあるときだけ）。
- *  【理由】くらわんかっ！では参加・不参加の一覧をスプレッドシートで見ていた。「回答状況」には未回答の人も並ぶ（GAS 回答シート.gs） */
-function sheetBtn(id){
+/** 集計の下・回答の詳細の下に並べるボタン（集計を作り直す・スプレッドシート・CSV）。
+ *  【理由】ボタンの大きさと色がばらばらで、スマホでは折り返して見にくかった（ひろみんの指摘）。
+ *  同じ形・同じ大きさの3つを1行に並べ、文字は短くする。スプレッドシートはつながっているときだけ出す */
+function respBtns(id){
   const s = find(id);
-  return s && s.sheetUrl ? `<a class="btn sm" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener">${ic("sheet")}スプレッドシートを開く</a> ` : "";
+  return `<div class="resp-btns">
+    <button class="btn gray sm" onclick="openDetail('${id}', true)">${ic("refresh")}作り直す</button>
+    ${s && s.sheetUrl ? `<a class="btn gray sm" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener">${ic("sheet")}スプレッドシート</a>` : ""}
+    <button class="btn gray sm" onclick="csvExport('${id}')">${ic("download")}CSV</button></div>`;
 }
 async function csvExport(id){
   modal(`<h3 style="margin-top:0">CSVを作っています…</h3><div class="loading">少しお待ちください</div>`);
@@ -2160,8 +2163,8 @@ function openTileList(kind){
 // ----- 回答の詳細（回答一覧のいちばん下。1人1行のカード、押すとその人の答えを全部出す） -----
 let showResp = true, RESP_Q = "";
 function respPanelHtml(m, id){
-  const btns = `<div class="resp-btns"><button class="btn gray sm" onclick="openDetail('${id}', true)">${ic("refresh")}集計を作り直す</button> ${sheetBtn(id)}<button class="btn sm" onclick="csvExport('${id}')">${ic("download")}CSVで出力</button></div>`;
-  if(!m.responses) return `<div class="panel"><h2>回答の詳細</h2><p class="muted">「集計を作り直す」を押すと表示されます。</p>${btns}</div>`;
+  const btns = respBtns(id);
+  if(!m.responses) return `<div class="panel"><h2>回答の詳細</h2><p class="muted">「作り直す」を押すと表示されます。</p>${btns}</div>`;
   const list = m.responses, n = list.length;
   return `<div class="panel fold resp"><details ${showResp ? "open" : ""} ontoggle="showResp=this.open"><summary><span class="sl">${ic("file")}回答の詳細<span class="cnt">（${n}件）</span></span></summary><div class="in">
     ${n > 8 ? `<div class="search resp-q">${ic("search")}<input type="search" placeholder="名前・班・答えで探す" value="${esc(RESP_Q)}" oninput="RESP_Q=this.value;respFilter()"></div>` : ""}
