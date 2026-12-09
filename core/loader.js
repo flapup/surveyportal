@@ -12,7 +12,7 @@
  * 本体を直したら、下の CORE_VERSION を上げる（ブラウザに古いファイルが残らないようにするため）。
  */
 (function(){
-  const CORE_VERSION = "79";
+  const CORE_VERSION = "80";
   const me = document.currentScript;
   const BASE = me.src.replace(/[^/]*$/, "");          // core/ のURL
   const PAGE = me.dataset.page === "admin" ? "admin" : "answer";

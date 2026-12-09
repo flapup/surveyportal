@@ -932,9 +932,7 @@ function tagHtml(s){
 /** 各行のボタン。よく使うボタンを1つだけ出し、ほかは「その他 ▾」のメニューにまとめる */
 /** カードの右上のメニューボタン（≡）。押すと「その他」の中身を出す */
 function actsHtml(s){
-  // スプレッドシートはメニューの中ではなく、外に出したボタンで開く（ひろみんの指定）
-  const sheet = s.sheetUrl ? `<a class="mini gray sheetbtn" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener" title="回答のスプレッドシートを開く">${ic("file")}スプレッドシート</a>` : "";
-  return sheet + `<button type="button" class="cardmenu" aria-label="メニュー" title="メニュー" onclick="openActMenu(event,'${s.id}')">${ic("menu")}</button>`;
+  return `<button type="button" class="cardmenu" aria-label="メニュー" title="メニュー" onclick="openActMenu(event,'${s.id}')">${ic("menu")}</button>`;
 }
 /** カードを押したら回答一覧を開く（中のボタンを押したときは、そのボタンの動きだけ） */
 function cardOpen(ev, id){
@@ -1061,12 +1059,17 @@ window.addEventListener("resize", closeActMenu);
 /** 質問を編集（フォームの編集画面を小さいウィンドウで開く） */
 function openSheet(id){ const s = find(id); if(s && s.sheetUrl) window.open(s.sheetUrl, "_blank", "noopener"); }
 function editQuestions(id){ const s = find(id); if(s && s.editUrl) openFormWin(s.editUrl); }
+/** カードの2行目（回答率の右）に出す「スプレッドシート」ボタン。
+ *  メニューの中ではなく外に出す（ひろみんの指定）。右上の≡の横に置くとタイトルに重なるので、2行目に置く */
+function sheetMini(s){
+  return s.sheetUrl ? `<a class="mini gray sheetbtn" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener" title="回答のスプレッドシートを開く">${ic("file")}スプレッドシート</a>` : "";
+}
 function rowHtml(s){
   const kiTag = kiView === "all" || kiOf(s) !== CUR_KI ? `<span class="ki">${kiOf(s)}期</span>` : "";
   return `<div class="li c adm ${isClosed(s) ? "closed" : ""}" role="button" tabindex="0" onclick="cardOpen(event,'${s.id}')" onkeydown="if(event.key==='Enter')cardOpen(event,'${s.id}')">
       <div class="tg">${tagHtml(s)}</div>
       <div class="t">${esc(s.title)}<small>${kiTag}${tab === "all" && roleName(s.roleId) ? `<span class="role">${esc(roleName(s.roleId))}</span>` : ""}<span class="unit">${unitLabel(s.unit)}</span>${s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s.optional ? '<span class="opt">回答は任意</span>' : ""}${targetLabel(s) ? `<span class="tgtr">${ic("users")}対象：${esc(targetLabel(s))}</span>` : ""}${s.status === "公開待ち" && s.publishAt ? `<span class="meta">公開 ${fmt(s.publishAt)}</span>` : ""}${s.author ? `<span class="meta">作成 ${esc(s.author)}</span>` : ""}</small></div>
-      <div class="prog">${s.status === "公開待ち" || s.status === "生成中" ? '<span class="muted">公開前</span>' : s.optional ? `<span class="opt-n">${ic("users")}回答 <b>${s.answered + (s.guest || 0)}</b>${s.unit === "班ごと" ? "班" : "名"}</span><small>任意のアンケート（回答率は出しません）</small>` : `<span class="bar"><span style="width:${rate(s)}%"></span></span><b>${rate(s)}%</b><small>${s.answered} / ${s.total}${s.unit === "班ごと" ? "班" : "名"}${s.guest ? `＋リスト外${s.guest}` : ""}</small>`}</div>
+      <div class="prog">${s.status === "公開待ち" || s.status === "生成中" ? '<span class="muted">公開前</span>' : s.optional ? `<span class="opt-n">${ic("users")}回答 <b>${s.answered + (s.guest || 0)}</b>${s.unit === "班ごと" ? "班" : "名"}</span><small>任意のアンケート（回答率は出しません）</small>` : `<span class="bar"><span style="width:${rate(s)}%"></span></span><b>${rate(s)}%</b><small>${s.answered} / ${s.total}${s.unit === "班ごと" ? "班" : "名"}${s.guest ? `＋リスト外${s.guest}` : ""}</small>`}${sheetMini(s)}</div>
       <div class="dl">${fmtDl(s.deadline)}${s.status === "受付中" ? leftHtml(s.deadline) : ""}</div>
       <div class="acts">${actsHtml(s)}</div></div>`;
 }

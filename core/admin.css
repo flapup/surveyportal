@@ -394,4 +394,5 @@
 /* スプレッドシートを開くボタン（一覧のカード・回答一覧の上）：メニューの外に出したボタン */
 a.mini{text-decoration:none;display:inline-flex;align-items:center;gap:4px}
 .acts{align-items:center}
-.li .mini.sheetbtn{flex:0 0 auto}
+.li .mini.sheetbtn{flex:0 0 auto;margin-left:6px;padding:5px 10px}
+.li.c.adm .prog{max-width:none}
