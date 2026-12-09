@@ -1062,7 +1062,8 @@ function editQuestions(id){ const s = find(id); if(s && s.editUrl) openFormWin(s
 /** カードの2行目（回答率の右）に出す「スプレッドシート」ボタン。
  *  メニューの中ではなく外に出す（ひろみんの指定）。右上の≡の横に置くとタイトルに重なるので、2行目に置く */
 function sheetMini(s){
-  return s.sheetUrl ? `<a class="mini gray sheetbtn" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener" title="回答のスプレッドシートを開く">${ic("file")}スプレッドシート</a>` : "";
+  // 文字は出さず、表のアイコンだけにする（ひろみんの指定）。押すと何が開くかは、マウスを乗せると出る説明で分かるようにする
+  return s.sheetUrl ? `<a class="mini gray sheetbtn" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener" title="回答のスプレッドシートを開く" aria-label="回答のスプレッドシートを開く">${ic("sheet")}</a>` : "";
 }
 function rowHtml(s){
   const kiTag = kiView === "all" || kiOf(s) !== CUR_KI ? `<span class="ki">${kiOf(s)}期</span>` : "";
@@ -1477,7 +1478,7 @@ function renderDetail(id){
   const rn = s ? roleName(s.roleId) : "";
   sheetOpen(1, esc(m.title), `
     <div class="dtitle dtitle-pop">${m.status === "受付中" ? `<button class="mini gray dact" title="締め切り（${fmtDl(m.deadline)}）を過ぎると自動で締め切られます。早めに締めたいときに押してください" onclick="closeSurvey('${id}')">${ic("lock")}締め切る</button>`
-      : m.status === "締め切り" ? `<button class="mini gray dact" onclick="reopen('${id}')">${ic("unlock")}受付を再開する</button>` : ""}${s && s.sheetUrl ? `<a class="mini gray dact" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener">${ic("file")}スプレッドシートを開く</a>` : ""}${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}<span class="unit">${unitLabel(m.unit)}</span>${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s && targetLabel(s) ? `<span class="tgtr">${ic("users")}対象：${esc(targetLabel(s))}</span>` : ""}</span></div>
+      : m.status === "締め切り" ? `<button class="mini gray dact" onclick="reopen('${id}')">${ic("unlock")}受付を再開する</button>` : ""}${s && s.sheetUrl ? `<a class="mini gray dact" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener">${ic("sheet")}スプレッドシートを開く</a>` : ""}${s ? `<span class="dki">${kiOf(s)}期</span>` : ""}<span class="dtags">${tagHtml(Object.assign({}, s || {}, { status: m.status }))}<span class="unit">${unitLabel(m.unit)}</span>${s && s.secret ? `<span class="secret">${ic("lock")}回答非表示</span>` : ""}${s && s.allowGuest ? '<span class="guest">リスト外も受付</span>' : ""}${s && targetLabel(s) ? `<span class="tgtr">${ic("users")}対象：${esc(targetLabel(s))}</span>` : ""}</span></div>
     <div class="dmeta">
       <div class="dm"><span class="dm-l">締め切り</span><span class="dm-v">${fmtDl(m.deadline)}</span></div>
       <div class="dm"><span class="dm-l">役職</span><span class="dm-v">${rn ? esc(rn) : '<span class="muted">未設定</span>'}</span></div>
@@ -1586,7 +1587,7 @@ function toCsv(rows){
  *  【理由】くらわんかっ！では参加・不参加の一覧をスプレッドシートで見ていた。「回答状況」には未回答の人も並ぶ（GAS 回答シート.gs） */
 function sheetBtn(id){
   const s = find(id);
-  return s && s.sheetUrl ? `<a class="btn sm" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener">${ic("file")}スプレッドシートを開く</a> ` : "";
+  return s && s.sheetUrl ? `<a class="btn sm" href="${esc(s.sheetUrl)}" target="_blank" rel="noopener">${ic("sheet")}スプレッドシートを開く</a> ` : "";
 }
 async function csvExport(id){
   modal(`<h3 style="margin-top:0">CSVを作っています…</h3><div class="loading">少しお待ちください</div>`);
