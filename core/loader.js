@@ -12,7 +12,7 @@
  * 本体を直したら、下の CORE_VERSION を上げる（ブラウザに古いファイルが残らないようにするため）。
  */
 (function(){
-  const CORE_VERSION = "85";
+  const CORE_VERSION = "86";
   const me = document.currentScript;
   const BASE = me.src.replace(/[^/]*$/, "");          // core/ のURL
   const PAGE = me.dataset.page === "admin" ? "admin" : "answer";
@@ -30,6 +30,7 @@
     answerPath: c.answerPath || "./",
     adminPath: c.adminPath || "admin.html",
     colors: colors,
+    demo: !!c.demo,   // デモ版（商談用）のときだけ「デモを最初の状態に戻す」を出す
   };
   const hc = PAGE === "admin" ? colors.adminHeader : colors.answerHeader;
   // 本体を直したら、遅くとも10分ほどで全社の画面に届くよう、10分ごとに変わる番号も付ける

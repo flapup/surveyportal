@@ -1004,7 +1004,8 @@ function openSettingsMenu(ev){
     + "<hr>"
     + item("copyAnswerUrl", "link", "回答する人の画面のURLをコピー", "メッセンジャーに流すURL")
     + item("reloadMaster", "refresh", "メンバー・班・役職をNotionから読み直す", "Notionで入会・退会・班替えをしたあとに（ふだんは1日1回、自動）")
-    + (SP.guideUrl ? item("openGuide", "book", "使い方ガイドを開く", "") : "");
+    + (SP.guideUrl ? item("openGuide", "book", "使い方ガイドを開く", "") : "")
+    + (SP.demo ? "<hr>" + item("demoResetModal", "refresh", "デモを最初の状態に戻す", "アンケートを全部消して、見せる用の4件を作り直す") : "");
   m.addEventListener("click", e => e.stopPropagation());
   document.body.appendChild(m);
   const r = ev.currentTarget.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
@@ -2195,3 +2196,29 @@ function respOpen(i){
     <div>${i > 0 ? `<button class="btn gray" onclick="respOpen(${i - 1})">${ic("back")}前の回答</button>` : ""}${i < SUM.responses.length - 1 ? ` <button class="btn gray" onclick="respOpen(${i + 1})">次の回答${ic("forward")}</button>` : ""} <button class="btn gray" onclick="closeModal()">閉じる</button></div>`);
 }
 load();
+
+// ----- デモ（FLAPUP版を商談で使うとき） -----
+// 【理由】商談で相手に触ってもらうと、アンケートが増えて散らかる。商談のあとは、アンケートを全部消して
+//  見せる用の4件を作り直す（全部入れ替える。2026/12/14 ひろみんの指定）。config.js の demo: true のときだけメニューに出る
+function demoResetModal(){
+  modal(`<h3 style="margin-top:0">${ic("refresh")}デモを最初の状態に戻す</h3>
+    <p>今あるアンケートを<b>すべて削除</b>して（Googleフォームもゴミ箱に移ります）、見せる用のアンケート4件を作り直します。</p>
+    <p class="muted">フォームを1件ずつ作って回答を入れるため、5分ほどかかります。終わるまでこの画面を閉じないでください。</p>
+    <button class="btn danger" onclick="demoReset()">${ic("refresh")}戻す</button> <button class="btn gray" onclick="closeModal()">やめる</button>`);
+}
+async function demoReset(){
+  const names = ["1月定例会の出欠確認", "12月定例会の振り返り（班ごと）", "忘年会の希望調査", "2月の勉強会テーマ募集"];
+  const step = t => modal(`<div class="loading">${esc(t)}</div>`);
+  const fails = [];
+  try {
+    step("今あるアンケートを削除しています…");
+    await api("apiDemoReset");
+  } catch(e){ toast("削除できませんでした：" + errMsg(e)); closeModal(); return; }
+  for(let i = 0; i < names.length; i++){
+    step(`見せる用のアンケートを作っています（${i + 1}/${names.length}）：${names[i]}`);
+    try { await api("apiSeedDemo", i, CUR_KI); } catch(e){ fails.push(names[i] + "（" + errMsg(e) + "）"); }
+  }
+  closeModal();
+  await load();
+  toast(fails.length ? "作れなかったもの：" + fails.join("、") : "デモを最初の状態に戻しました");
+}

@@ -15,5 +15,8 @@ window.SP_CONFIG = {
   adminTitle: "アンケート管理",
 
   // 色（accent＝ボタンや見出しの色、answerHeader／adminHeader＝それぞれの画面の上の帯の色）
+  // デモ版（商談用）。true にすると、設定メニューに「デモを最初の状態に戻す」が出る（FLAPUP版だけ）
+  demo: true,
+
   colors: { accent: "#d44c47", answerHeader: "#d44c47", adminHeader: "#373530" },
 };
