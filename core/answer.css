@@ -24,8 +24,11 @@
 .fp-body{flex:1;position:relative;min-height:0}
 .fp-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .fp-body .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-.fp-foot{flex:none;padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #eee;display:flex;justify-content:flex-end}
-.fp-foot .btn{margin:0}
+.fp-foot{flex:none;padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #eee;display:flex;justify-content:flex-end;align-items:center;gap:12px}
+.fp-foot .btn{margin:0;flex:none}
+.fp-hint{flex:1;min-width:0;font-size:12px;color:#787774;line-height:1.5}
+.fp-hint.ok{color:#448361;font-weight:700}
+.fp-hint .ic{margin-right:.3em}
 body.fp-open{overflow:hidden}
 /* 左はしのつまみ（幅を変える・右へ動かして閉じる） */
 .fp-edge{position:absolute;left:-9px;top:0;bottom:0;width:18px;cursor:col-resize;touch-action:none;z-index:2;display:flex;align-items:center;justify-content:center}
@@ -33,6 +36,7 @@ body.fp-open{overflow:hidden}
 .fp-edge:hover span,.fp-drag .fp-edge span{background:var(--focus);border-color:var(--focus)}
 .fp-head,.fp-note,.fp-foot{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
 .fp-head button,.fp-head a,.fp-foot .btn{cursor:pointer}
+.fp-foot .btn:disabled{cursor:not-allowed}
 .fp-drag,.fp-drag .fp{transition:none !important}
 .fp-drag .fp-body iframe{pointer-events:none}
 .fp-drag .fp-head,.fp-drag .fp-note,.fp-drag .fp-foot{cursor:grabbing}

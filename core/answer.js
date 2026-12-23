@@ -315,7 +315,7 @@ function updatePast(){
 }
 
 // ----- フォームを別ウィンドウで開く -----
-// フォームは横に小さい別ウィンドウで開く。閉じるか「回答を終えて戻る」を押すと、この画面に戻って一覧を最新にする。
+// フォームは右から出るパネルに開く。送信を確かめたら「回答を終えて戻る」が押せるようになる。閉じると一覧を最新にする。
 // スマホなどでウィンドウを止められたときは、別タブで開く（戻ってきたら自動で最新になる）。
 
 /**
@@ -327,9 +327,11 @@ function updatePast(){
 function embedUrl(url){
   try { const u = new URL(url); u.searchParams.set("embedded", "true"); return u.href; } catch(e){ return url; }
 }
-function openFormWin(url, title, mode){
+function openFormWin(url, title, mode, id){
   closeModal();
   closeFormPanel(true);
+  const s0 = id ? find(id) : null;
+  FP = { id: id || "", sig: fpSig(s0), loads: 0, done: !id, gen: 0, timer: 0 };
   const wrap = document.createElement("div");
   wrap.id = "formPanel"; wrap.className = "fp-ov";
   wrap.innerHTML = `<div class="fp" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -339,19 +341,68 @@ function openFormWin(url, title, mode){
         <div class="fp-title"><small>${mode === "edit" ? "回答を修正中" : "回答中"}</small>${esc(title)}</div>
         <a class="sh-btn" href="${esc(url)}" target="_blank" rel="noopener" aria-label="別のタブで開く" title="別のタブで開く">${ic("link")}</a>
       </div>
-      <div class="fp-note">フォームに答えて「送信」を押したら、左上の「＞」か下の「回答を終えて戻る」で一覧に戻ってください。</div>
-      <div class="fp-body"><div class="loading">フォームを読み込み中…</div><iframe src="${esc(embedUrl(url))}" title="${esc(title)}" onload="this.previousElementSibling && this.previousElementSibling.remove()"></iframe></div>
-      <div class="fp-foot"><button class="btn" onclick="finishForm()">回答を終えて戻る</button></div>
+      <div class="fp-note">フォームに答えて「送信」を押すと、下の「回答を終えて戻る」が押せるようになります。送信せずに閉じるときは、左上の「＞」を押してください。</div>
+      <div class="fp-body"><div class="loading">フォームを読み込み中…</div><iframe src="${esc(embedUrl(url))}" title="${esc(title)}" onload="fpLoaded(this)"></iframe></div>
+      <div class="fp-foot"><span class="fp-hint" aria-live="polite">フォームの「送信」を押すと押せるようになります</span><button class="btn fp-done" onclick="finishForm()" disabled>回答を終えて戻る</button></div>
     </div>`;
   wrap.addEventListener("click", e => { if(e.target === wrap && !fpDrag.moved) finishForm(); });
   const w = fpSavedWidth(); if(w) wrap.firstElementChild.style.width = w + "px";
   document.body.appendChild(wrap);
   fpBindDrag(wrap);
   document.body.classList.add("fp-open");
+  if(FP.done) fpUnlock(false);   // どのアンケートか分からないときは、送信を確かめられないので最初から押せるようにする
   requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add("in")));
+}
+// ----- 送信したかを確かめて「回答を終えて戻る」を押せるようにする -----
+// 「回答を終えて戻る」が送信ボタンと間違えられ、送らずに閉じてしまうことがあった（ひろみんの指摘）。
+// そこで、送信を確かめるまでは押せないようにする。フォームの中はGoogleの別サイトなので、送信ボタンを押したかは直接は分からない。
+// 代わりに、フォームの枠（iframe）が読み込み直されたら（送信・次のページへ・修正の送信で起きる）、GASに自分の回答の状態を聞き、
+// 開いたときから状態・回答日時・修正済み・答えた人のどれかが変わっていたら「送信を確認しました」として押せるようにする。
+// 【理由】読み込み直しだけで判断すると、ページが分かれたフォームの「次へ」でも押せてしまうため。GASに聞くのは読み込み直しのあとだけにし、
+//  開いているあいだずっと聞き続けない（一斉に答えるときにGASが混まないように）。
+// 左上の「＞」・Esc・左はしからのスワイプ・外側を押して閉じるのは、これまでどおりいつでもできる（送らずにやめたいとき用）。
+let FP = null;
+const fpSig = s => s ? [s.state, s.answeredAt, s.edited ? 1 : 0, s.answeredBy].join("|") : "";
+const FP_WAITS = [1500, 2500, 4000, 6000, 8000, 10000, 15000, 15000, 20000, 30000, 30000, 30000, 60000, 60000]; // 合わせて5分ほど
+function fpLoaded(ifr){
+  const ld = ifr.previousElementSibling; if(ld && ld.classList.contains("loading")) ld.remove();
+  const f = FP; if(!f || f.done) return;
+  f.loads++;
+  if(f.loads >= 2) fpWatch(f);   // 1回目はフォームを開いただけ。2回目からは送信したかもしれない
+}
+/** 読み込み直しのあと、間をあけながらGASに自分の回答の状態を聞く（新しく読み込み直されたら最初から聞き直す） */
+function fpWatch(f){
+  const gen = ++f.gen; let i = 0;
+  clearTimeout(f.timer);
+  const tick = async () => {
+    if(FP !== f || f.done || f.gen !== gen) return;
+    try {
+      const list = await call("apiMySurveys", me().id);
+      if(FP !== f || f.done) return;
+      const s = (list || []).find(x => x.id === f.id);
+      if(s && fpSig(s) !== f.sig){
+        DATA = list; store.set(listKey(), DATA); render();   // 後ろの一覧も「回答済み」にしておく
+        fpUnlock(true); return;
+      }
+    } catch(e){ /* 聞けなかったときは次の回に聞き直す */ }
+    if(FP === f && !f.done && f.gen === gen && i < FP_WAITS.length) f.timer = setTimeout(tick, FP_WAITS[i++]);
+  };
+  f.timer = setTimeout(tick, FP_WAITS[i++]);
+}
+/** 「回答を終えて戻る」を押せるようにする。sent＝送信を確かめられた */
+function fpUnlock(sent){
+  if(FP){ FP.done = true; FP.sent = sent; clearTimeout(FP.timer); }
+  const w = document.getElementById("formPanel"); if(!w) return;
+  const b = w.querySelector(".fp-done"), h = w.querySelector(".fp-hint"), n = w.querySelector(".fp-note");
+  if(b) b.disabled = false;
+  if(sent){
+    if(h){ h.classList.add("ok"); h.innerHTML = `${ic("check")}送信を確認しました`; }
+    if(n) n.textContent = "回答の送信を確認しました。下の「回答を終えて戻る」で一覧に戻ってください。";
+  } else if(h) h.textContent = "";
 }
 /** パネルを閉じる（右へスライドして消える）。now＝動きなしですぐ消す */
 function closeFormPanel(now){
+  if(FP){ clearTimeout(FP.timer); FP.gen++; }
   const w = document.getElementById("formPanel"); if(!w) return false;
   w.id = ""; document.body.classList.remove("fp-open");
   if(now || matchMedia("(prefers-reduced-motion: reduce)").matches){ w.remove(); return true; }
@@ -360,8 +411,10 @@ function closeFormPanel(now){
   return true;
 }
 function finishForm(){
+  const sent = !!(FP && FP.sent);
   if(!closeFormPanel()) return;
-  toast("送信した回答は、1分ほどで「回答済み」に変わります");
+  FP = null;
+  toast(sent ? "回答を受け付けました。ありがとうございました" : "送信した回答は、1分ほどで「回答済み」に変わります");
   load();
   setTimeout(load, 60000);  // 反映に時間がかかったときのために、1分後にもう一度最新にする
 }
@@ -431,7 +484,7 @@ function cardView(ev, id){
 /** 名前が入った状態でフォームを開く */
 function answer(id){
   const s = find(id);
-  openFormWin(s.formUrl, s.title, "answer");
+  openFormWin(s.formUrl, s.title, "answer", s.id);
 }
 /** 修正用のリンクを開く（班ごとのときは名前を変えてもらう案内を出す） */
 function editMine(id){
@@ -439,9 +492,9 @@ function editMine(id){
   if(s.unit === "班ごと"){
     modal(`<h3 style="margin-top:0">${esc(s.title)}</h3>
       <p>班の回答を修正します。開いたフォームの<b>「お名前」をご自身のお名前に変えてから</b>送信してください。誰が修正したかを記録するためです。</p>
-      <button class="btn" onclick="openFormWin(find('${s.id}').editUrl, find('${s.id}').title, 'edit')">修正画面を開く</button>
+      <button class="btn" onclick="openFormWin(find('${s.id}').editUrl, find('${s.id}').title, 'edit', '${s.id}')">修正画面を開く</button>
       <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
-  } else openFormWin(s.editUrl, s.title, "edit");
+  } else openFormWin(s.editUrl, s.title, "edit", s.id);
 }
 /** 回答を非公開にしているアンケートを、空のフォームから答え直す（いちばん新しい送信が答えになる） */
 function redoMine(id){
@@ -449,7 +502,7 @@ function redoMine(id){
   modal(`<h3 style="margin-top:0">${esc(s.title)}</h3>
     <p>このアンケートの回答は管理者だけが見られるため、前の答えを開いて直すことはできません。</p>
     <p><b>最初からもう一度答えて送信してください。</b>新しく送った答えが、${s.unit === "班ごと" ? esc(s.han) + "班の" : "あなたの"}回答になります。</p>
-    <button class="btn" onclick="openFormWin(find('${s.id}').formUrl, find('${s.id}').title, 'answer')">答え直す</button>
+    <button class="btn" onclick="openFormWin(find('${s.id}').formUrl, find('${s.id}').title, 'answer', '${s.id}')">答え直す</button>
     <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
 }
 /** 自分（自分の班）の回答を見る */
