@@ -301,6 +301,7 @@ async function load(){
   updating = true;
   if(DATA.length){ if(!view) render(); } else document.getElementById("app").innerHTML = `<div class="loading">読み込み中…</div>`;
   api("apiRemindTemplate").then(t => { if(t){ REMIND = t; store.set(REMIND_KEY, t); } }).catch(() => {});
+  api("apiSeriesList").then(r => { SERIES = (r || []).map(x => x.name); }).catch(() => {});
   try {
     const res = await Promise.all([api("apiAdminList"), api("apiRoles")]);
     DATA = res[0]; ROLES = res[1];
@@ -333,11 +334,12 @@ async function reloadMaster(){
 }
 function keepInputs(){
   const v = {};
-  ["ttl", "dl", "pub", "unit", "author", "role", "kiSel"].forEach(k => { const el = document.getElementById(k); if(el) v[k] = el.value; });
+  ["ttl", "dl", "pub", "unit", "author", "role", "kiSel", "series", "seriesNew"].forEach(k => { const el = document.getElementById(k); if(el) v[k] = el.value; });
   return v;
 }
 function restoreInputs(v){
   Object.keys(v).forEach(k => { const el = document.getElementById(k); if(el && v[k] !== undefined && v[k] !== "") el.value = v[k]; });
+  if(document.getElementById("series")) onSeriesChange("series");
 }
 /** 新しいアンケートの作成欄。withBtn＝欄の中に「作成する」を置く（スマホ）。PCのポップアップでは下の帯に置く */
 // ----- 質問を編集する人（フォームの編集者） -----
@@ -376,6 +378,38 @@ async function doAddEditor(id){
     modal(`<p>足せませんでした：${esc(errMsg(e))}</p><button class="btn gray" onclick="addEditorModal('${id}')">戻る</button>`);
   }
 }
+// ----- 回答のスプレッドシートのまとめ先（シリーズ） -----
+// 【理由】基本は1つのアンケートに1つのスプレッドシート。毎月の振り返りなど同じシリーズのアンケートだけは、
+//  1つのスプレッドシートにタブを足してまとめたい（2026/12/28 ひろみんの指定）。作るとき・複製するときだけ選べる
+let SERIES = [];
+function seriesNames(){
+  const set = new Set(SERIES);
+  DATA.forEach(s => { if(s.series) set.add(s.series); });
+  return Array.from(set);
+}
+function seriesSelect(id, cur){
+  const names = seriesNames();
+  if(cur && names.indexOf(cur) < 0) names.unshift(cur);
+  return `<select id="${id}" onchange="onSeriesChange('${id}')">
+      <option value="">このアンケートだけのスプレッドシートを作る（いつもの）</option>
+      ${names.map(n => `<option value="${esc(n)}"${n === cur ? " selected" : ""}>「${esc(n)}」のスプレッドシートにタブを足す</option>`).join("")}
+      <option value="__new">＋ 新しいまとめを作る（シリーズ名を入れる）</option>
+    </select>
+    <div id="${id}NewWrap" hidden><input id="${id}New" placeholder="例：定例会の振り返り（毎月）"></div>
+    <p class="field-note">同じシリーズのアンケートを1つのスプレッドシートにまとめるときに選びます。複製すると、元と同じまとめ先を引き継ぎます。</p>`;
+}
+function onSeriesChange(id){
+  const w = document.getElementById(id + "NewWrap");
+  if(w) w.hidden = document.getElementById(id).value !== "__new";
+}
+/** 選んだまとめ先（シリーズ名）。null＝新しいまとめなのに名前が空 */
+function seriesValue(id){
+  const el = document.getElementById(id);
+  if(!el) return "";
+  if(el.value !== "__new") return el.value;
+  const v = (document.getElementById(id + "New").value || "").trim();
+  return v || null;
+}
 function createFormHtml(withBtn){
   return `
       <div class="form-meter">${openMeterHtml()}</div>
@@ -394,6 +428,9 @@ function createFormHtml(withBtn){
       </div>
       <div class="form-grid">
         <div>${editorFieldHtml("editorEmail", undefined, "checkReady()")}</div>
+      </div>
+      <div class="form-grid">
+        <div><label>${ic("sheet")}回答のスプレッドシート</label>${seriesSelect("series", "")}</div>
       </div>
       <div class="form-grid">
         <div class="inl"><span class="inl-lb">${ic("userplus")}リスト外の回答</span><label class="chk"><input type="checkbox" id="guest"> 名簿にない人も回答できるようにする</label></div>
@@ -1163,7 +1200,8 @@ async function createSurvey(){
     author: document.getElementById("author").value.trim(), roleId: document.getElementById("role").value,
     ki: Number(document.getElementById("kiSel").value) || CUR_KI, allowGuest: !!(document.getElementById("guest") || {}).checked,
     secret: !!(document.getElementById("secret") || {}).checked, optional: !!(document.getElementById("optional") || {}).checked,
-    editorEmail: ((document.getElementById("editorEmail") || {}).value || "").trim() };
+    editorEmail: ((document.getElementById("editorEmail") || {}).value || "").trim(), series: seriesValue("series") };
+  if(p.series === null){ toast("新しいまとめのシリーズ名を入れてください"); return; }
   if(p.deadline < todayStr()){ toast("締め切りは今日以降の日付にしてください"); return; }
   p.targetRoleIds = tgtValue("ct");
   if(p.targetRoleIds === null){ toast("対象の役職を1つ以上選んでください"); return; }
@@ -1282,13 +1320,15 @@ function duplicate(id){
     <label>公開のしかた</label>${pubModeSelect("dm", "onPubMode('dm','dpWrap')")}
     <div id="dpWrap" hidden><label>公開日時</label><input id="dp" type="datetime-local"></div>
     ${editorFieldHtml("de")}
+    <label>${ic("sheet")}回答のスプレッドシート</label>${seriesSelect("dsr", s.series || "")}
     <button class="btn" onclick="doDuplicate('${id}')">複製する</button> <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
 }
 async function doDuplicate(id){
   const p = { title: document.getElementById("dt").value.trim(), deadline: document.getElementById("dd").value,
     publishMode: document.getElementById("dm").value,
     publishAt: document.getElementById("dm").value === "at" ? document.getElementById("dp").value : "", author: localStorage.getItem(AUTHOR_KEY) || "", roleId: document.getElementById("dr").value,
-    ki: Number(document.getElementById("dk").value) || CUR_KI, editorEmail: ((document.getElementById("de") || {}).value || "").trim() };
+    ki: Number(document.getElementById("dk").value) || CUR_KI, editorEmail: ((document.getElementById("de") || {}).value || "").trim(), series: seriesValue("dsr") };
+  if(p.series === null){ toast("新しいまとめのシリーズ名を入れてください"); return; }
   localStorage.setItem(EDITOR_KEY, p.editorEmail);
   if(!p.title || !p.deadline){ toast("タイトルと締め切りを入れてください"); return; }
   if(p.publishMode === "at" && !p.publishAt){ toast("公開日時を入れてください"); return; }
