@@ -143,7 +143,11 @@ function sheetOpen(lv, title, body, foot, onClose, menu){
   if(!swap && /class="loading/.test(body) && body.length < 400) s.box.style.setProperty("--shmin", "min(46vh, 480px)");
   s.box.querySelector(".sh-title").innerHTML = title || "";
   const mb = s.box.querySelector(".sh-menu");
-  if(menu){ mb.setAttribute("onclick", menu); mb.style.display = ""; } else { mb.removeAttribute("onclick"); mb.style.display = "none"; }
+  // menu は、押したときの動き（文字）か、アイコンも決めるとき { act, icon, label }
+  if(menu){
+    const m = typeof menu === "string" ? { act: menu, icon: "menu", label: "メニュー" } : menu;
+    mb.setAttribute("onclick", m.act); mb.innerHTML = ic(m.icon); mb.setAttribute("aria-label", m.label); mb.title = m.label; mb.style.display = "";
+  } else { mb.removeAttribute("onclick"); mb.style.display = "none"; }
   s.box.querySelector(".sh-body").innerHTML = body;
   const f = s.box.querySelector(".sh-foot");
   f.innerHTML = foot || ""; f.style.display = foot ? "" : "none";
@@ -269,8 +273,8 @@ document.addEventListener("keydown", e => { if(e.key === "Escape" && topSheet())
     if(go && topSheet()) sheetClose(topSheet(), true);
   });
 })();
-/** 確認・編集などの小さなポップアップ（2段目）。最初の <h3> を見出しに、最後に並ぶボタンを下の帯に移す */
-function modal(html){
+/** 確認・編集などの小さなポップアップ（2段目）。最初の <h3> を見出しに、最後に並ぶボタンを下の帯に移す。menu は見出しの右上に出すボタン（sheetOpen と同じ） */
+function modal(html, menu){
   const tmp = document.createElement("div"); tmp.innerHTML = html.trim();
   let title = "";
   const first = tmp.firstElementChild;
@@ -286,7 +290,7 @@ function modal(html){
     if(onlyBtns(n)){ n.remove(); [].slice.call(n.children).reverse().forEach(b => btns.unshift(b.outerHTML)); }
     break;
   }
-  sheetOpen(2, title, tmp.innerHTML, btns.join(" "));
+  sheetOpen(2, title, tmp.innerHTML, btns.join(" "), null, menu);
 }
 function closeModal(){ sheetClose(2, false); }
 

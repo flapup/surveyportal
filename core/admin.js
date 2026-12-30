@@ -1981,8 +1981,8 @@ function hwTemplate(kid){
 // 【理由】いまどの班わけが入っているかを、編集の画面を開かずに見られるようにする。期間（適用開始日〜次の区分の前日）で並べる。
 const hwFmtD = d => d ? String(d).slice(0, 10).replace(/-/g, "/") : "";
 /** 区分の期間（適用開始日〜次の区分の適用開始日の前日） */
-function hwPeriod(k){
-  const later = HW.info.kubuns.filter(x => x.start && k.start && x.start > k.start).sort((a, b) => a.start.localeCompare(b.start))[0];
+function hwPeriod(k, ks){
+  const later = (ks || HW.info.kubuns).filter(x => x.start && k.start && x.start > k.start).sort((a, b) => a.start.localeCompare(b.start))[0];
   if(!k.start) return "適用開始日なし";
   if(!later) return `${hwFmtD(k.start)} 〜`;
   const e = new Date(later.start + "T00:00:00"); e.setDate(e.getDate() - 1);
@@ -2038,7 +2038,53 @@ function hwOpen(kid){
       ${hans.length ? `<button class="btn gray" onclick="hwTemplate('${kid}')">${ic("download")}CSVで書き出す</button>` : ""}
       <button class="btn gray danger" onclick="hwClearAsk('${kid}')">${ic("trash")}${hans.length ? "班をすべて削除" : "区分を削除"}</button>
       <button class="btn gray" onclick="closeModal()">閉じる</button>
-    </div>`);
+    </div>`, { act: `hwKubunEdit('${kid}')`, icon: "pencil", label: "区分の名前と適用開始日を直す" });
+}
+// ----- 区分の名前と適用開始日を直す（詳細の右上の編集マーク） -----
+// 【理由】名前や日付を間違えて作ったときに、区分を消して班わけごと作り直さずに済むようにする（ひろみんの希望）。
+//  班数・人数・班長の数は班の中身から数えているので、ここでは直さない（「この班わけを直す」で直す）。
+function hwKubunEdit(kid){
+  const k = HW.info.kubuns.find(x => x.id === kid); if(!k) return;
+  modal(`<h3>${ic("pencil")}${esc(k.name)}の名前と適用開始日</h3>
+    <div class="hw-new"><div><label for="hkName">区分の名前</label><input id="hkName" placeholder="例：30期A" value="${esc(k.name)}"></div>
+      <div><label for="hkStart">適用開始日</label><input type="date" id="hkStart" value="${esc(String(k.start || "").slice(0, 10))}" oninput="hwKubunNote('${kid}')"></div></div>
+    <p class="field-note" id="hkNote"></p>
+    <p class="muted">班の中身は変わりません。これまでに公開したアンケートの区分と班も、公開したときのまま残ります。</p>
+    <button class="btn" id="hkGo" onclick="hwKubunSave('${kid}')">保存する</button> <button class="btn gray" onclick="hwOpen('${kid}')">やめる</button>`);
+  hwKubunNote(kid);
+}
+/** 入れた日付だと期間がどうなるか、いま有効な区分が替わるかを、保存の前に見せる */
+function hwKubunNote(kid){
+  const el = document.getElementById("hkNote"), start = document.getElementById("hkStart").value; if(!el) return;
+  if(!start){ el.textContent = ""; return; }
+  const ks = HW.info.kubuns.map(x => x.id === kid ? Object.assign({}, x, { start }) : x);
+  const at = list => list.filter(x => x.start && x.start <= todayStr()).sort((a, b) => b.start.localeCompare(a.start))[0];
+  const was = at(HW.info.kubuns), now = at(ks);
+  el.innerHTML = `使う期間：${esc(hwPeriod(ks.find(x => x.id === kid), ks))}` +
+    (now && (!was || was.id !== now.id) ? `<br><b class="hk-warn">保存すると、いま有効な区分が「${esc(now.name)}」に替わります。これから公開するアンケートは、この区分の班を使います。</b>` : "");
+}
+async function hwKubunSave(kid){
+  const k = HW.info.kubuns.find(x => x.id === kid);
+  const name = document.getElementById("hkName").value.trim(), start = document.getElementById("hkStart").value;
+  if(!name) return toast("区分の名前を入れてください");
+  if(!start) return toast("適用開始日を入れてください");
+  const others = HW.info.kubuns.filter(x => x.id !== kid);
+  if(name === k.name && start === String(k.start || "").slice(0, 10)) return hwOpen(kid);
+  if(name !== k.name && others.some(x => hwKey(x.name) === hwKey(name))) return toast(`「${name}」はもうあります。ほかの名前にしてください`);
+  btnBusy(document.getElementById("hkGo"), "保存しています…");
+  const done = () => { hwList(); hwOpen(kid); toast(`${name}（${hwFmtD(start)}から）に直しました`); };
+  try {
+    HW.info.kubuns = (await api("apiKubunUpdate", kid, name, start)).kubuns;
+    done();
+  } catch(e){
+    // 通信が切れただけなら、読み直して直っているか確かめる
+    if(e.netLost && await netVerify(async () => {
+      const info = await api("apiHanInfo"), x = info.kubuns.find(x => x.id === kid);
+      if(!x || x.name !== name || String(x.start).slice(0, 10) !== start) return false;
+      HW.info = info; return true;
+    }, "保存")) return done();
+    modal(`<h3>${ic("pencil")}保存できませんでした</h3>${e.netLost ? netNotFoundHtml("保存") : `<p>${esc(errMsg(e))}</p>`}<button class="btn gray" onclick="hwKubunEdit('${kid}')">戻る</button>`);
+  }
 }
 function hwEdit(kid){
   closeModal();

@@ -246,6 +246,7 @@
 .hwl-tag.pend{background:#fbecdd;color:#d9730d}
 .hwl-tag .ic{width:12px;height:12px}
 .hwd-meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:#666;font-size:13px;margin:0 0 12px}
+.hk-warn{color:#d9730d}
 .hwd-grid .hw-chip{cursor:default}
 .hwd-grid .hw-chip:hover{border-color:#e6e6e6}
 .hwd-grid .hw-chip.lead:hover{border-color:#f0c9a3}
