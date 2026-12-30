@@ -342,15 +342,42 @@ function restoreInputs(v){
   if(document.getElementById("series")) onSeriesChange("series");
 }
 /** 新しいアンケートの作成欄。withBtn＝欄の中に「作成する」を置く（スマホ）。PCのポップアップでは下の帯に置く */
+// ----- 項目名の右の「？」で開く説明・文字が切れないプルダウン -----
+// 【理由】説明文がいつも出ていると作成欄がごちゃごちゃして見えるため、項目名の右の小さなボタンを押したときだけ出す（2026/12/30 ひろみんの指定）
+//  id＝欄のid。説明は同じ id で helpNote に書き、欄の下に置く
+function helpLabel(id, icon, name, req){
+  return `<div class="lb-h"><label>${icon ? ic(icon) : ""}${name}${req ? ' <span class="req">必須</span>' : ""}</label><button type="button" class="help-btn" title="説明を見る" aria-label="${name}の説明" aria-expanded="false" aria-controls="${id}Note" onclick="helpToggle(this)">${ic("help")}</button></div>`;
+}
+const helpNote = (id, text) => `<p class="field-note help-note" id="${id}Note" hidden>${text}</p>`;
+function helpToggle(b){
+  const n = document.getElementById(b.getAttribute("aria-controls")); if(!n) return;
+  n.hidden = !n.hidden;
+  b.setAttribute("aria-expanded", String(!n.hidden));
+}
+/** 選んだ文字が長くても切れずに折り返すプルダウン。opts＝[{ v: 値, t: 文字 }]
+ *  【理由】ふつうのプルダウンは1行しか出せず、欄より長い文字が切れる。選んだ文字は下の .wsel-tx に出し、
+ *  本物のプルダウンは透明にして上に重ねる（選ぶ操作・キーボード・読み上げは本物のまま） */
+function wrapSelect(id, name, onch, opts, cur){
+  const sel = opts.find(o => o.v === cur) || opts[0];
+  return `<div class="wsel"><select id="${id}" aria-label="${name}" onchange="${onch}">
+      ${opts.map(o => `<option value="${esc(o.v)}"${o === sel ? " selected" : ""}>${esc(o.t)}</option>`).join("")}
+    </select><span class="wsel-tx" aria-hidden="true">${esc(sel.t)}</span></div>`;
+}
+function wselSync(el){
+  const tx = el && el.closest(".wsel") && el.closest(".wsel").querySelector(".wsel-tx"), o = el && el.options[el.selectedIndex];
+  if(tx) tx.textContent = o ? o.textContent : "";
+}
+// 選び直したとき（change）と、書きかけを戻したとき（restoreDraft が出す input）に、見えている文字をそろえる
+["change", "input"].forEach(t => document.addEventListener(t, e => { if(e.target.matches && e.target.matches(".wsel select")) wselSync(e.target); }));
 // ----- 質問を編集する人（フォームの編集者） -----
 // 【理由】Googleフォームの質問を足すには、編集の許可をもらったGoogleアカウントが要る。フォームの持ち主は管理用アカウントなので、
 //  作る人が開くと「編集権限をリクエスト」になっていた。作る人のGoogleアカウントを入れてもらい、GASが編集者に足す。
 // 必須（2026/12/09 ひろみんの指定）：入れ忘れると、作った人が質問を足せずに止まるため
 function editorFieldHtml(id, val, onin){
   const v = val !== undefined ? val : (localStorage.getItem(EDITOR_KEY) || "");
-  return `<label>${ic("pencil")}質問を編集する人のGoogleアカウント <span class="req">必須</span></label>
+  return `${helpLabel(id, "pencil", "質問を編集する人のGoogleアカウント", true)}
     <input id="${id}" type="email" inputmode="email" autocomplete="email" placeholder="例：yamada@gmail.com（2人以上はカンマで区切る）" value="${esc(v)}"${onin ? ` oninput="${onin}"` : ` oninput="this.classList.toggle('blank',!this.value.trim())"`} class="${v.trim() ? "" : "blank"}">
-    <p class="field-note">入れた人が、自分のGoogleアカウントでフォームの質問を足したり直したりできるようになります。Googleアカウントは、Gmail以外のメールアドレスでも作れます。</p>`;
+    ${helpNote(id, "入れた人が、自分のGoogleアカウントでフォームの質問を足したり直したりできるようになります。Googleアカウントは、Gmail以外のメールアドレスでも作れます。")}`;
 }
 /** 編集者を足した結果を、完了の画面の一言にする */
 function editorsNote(ed){
@@ -390,17 +417,16 @@ function seriesNames(){
 function seriesSelect(id, cur){
   const names = seriesNames();
   if(cur && names.indexOf(cur) < 0) names.unshift(cur);
-  return `<select id="${id}" onchange="onSeriesChange('${id}')">
-      <option value="">このアンケートだけのスプレッドシートを作る（いつもの）</option>
-      ${names.map(n => `<option value="${esc(n)}"${n === cur ? " selected" : ""}>「${esc(n)}」のスプレッドシートにタブを足す</option>`).join("")}
-      <option value="__new">＋ 新しいまとめを作る（シリーズ名を入れる）</option>
-    </select>
+  const opts = [{ v: "", t: "このアンケートだけのスプレッドシートを作る（いつもの）" }]
+    .concat(names.map(n => ({ v: n, t: `「${n}」のスプレッドシートにタブを足す` })), [{ v: "__new", t: "＋ 新しいまとめを作る（シリーズ名を入れる）" }]);
+  return `${helpLabel(id, "sheet", "回答のスプレッドシート")}${wrapSelect(id, "回答のスプレッドシート", `onSeriesChange('${id}')`, opts, cur)}
     <div id="${id}NewWrap" hidden><input id="${id}New" placeholder="例：定例会の振り返り（毎月）"></div>
-    <p class="field-note">同じシリーズのアンケートを1つのスプレッドシートにまとめるときに選びます。複製すると、元と同じまとめ先を引き継ぎます。</p>`;
+    ${helpNote(id, "同じシリーズのアンケートを1つのスプレッドシートにまとめるときに選びます。複製すると、元と同じまとめ先を引き継ぎます。")}`;
 }
 function onSeriesChange(id){
   const w = document.getElementById(id + "NewWrap");
   if(w) w.hidden = document.getElementById(id).value !== "__new";
+  wselSync(document.getElementById(id)); // 画面を描き直して値を戻したときは change が出ないため
 }
 /** 選んだまとめ先（シリーズ名）。null＝新しいまとめなのに名前が空 */
 function seriesValue(id){
@@ -414,8 +440,8 @@ function createFormHtml(withBtn){
   return `
       <div class="form-meter">${openMeterHtml()}</div>
       <div class="form-grid">
-        <div><label>タイトル <span class="req">必須</span></label><input id="ttl" placeholder="例：11月 定例会の満足度アンケート" oninput="checkReady()"></div>
-        <div><label>公開のしかた</label>${pubModeSelect("pubMode", "onPubMode('pubMode','pubWrap')")}
+        <div class="g-all"><label>タイトル <span class="req">必須</span></label><input id="ttl" placeholder="例：11月 定例会の満足度アンケート" oninput="checkReady()"></div>
+        <div class="g-2">${pubModeSelect("pubMode", "onPubMode('pubMode','pubWrap')")}
           <div id="pubWrap" hidden><label class="lb-row"><span>公開日時 <span class="req">必須</span></span></label><input id="pub" type="datetime-local" onfocus="fillPubNow()" onclick="fillPubNow()" onchange="checkReady()" oninput="checkReady()"></div></div>
         <div><label>締め切り <span class="req">必須</span></label><input id="dl" type="date" min="${todayStr()}" onchange="checkReady()" oninput="checkReady()"></div>
       </div>
@@ -430,7 +456,7 @@ function createFormHtml(withBtn){
         <div>${editorFieldHtml("editorEmail", undefined, "checkReady()")}</div>
       </div>
       <div class="form-grid">
-        <div><label>${ic("sheet")}回答のスプレッドシート</label>${seriesSelect("series", "")}</div>
+        <div class="g-2">${seriesSelect("series", "")}</div>
       </div>
       <div class="form-grid">
         <div class="inl"><span class="inl-lb">${ic("userplus")}リスト外の回答</span><label class="chk"><input type="checkbox" id="guest"> 名簿にない人も回答できるようにする</label></div>
@@ -486,11 +512,11 @@ function checkReady(){
 // 【理由】公開日時が空だと作ったとたんに公開され、質問を作っている途中なのに回答する人の画面に出てしまっていた（くらわんかっ！の要望）。
 //  初期値を「あとで手で公開する」にして、質問を作り終えてから「今すぐ公開」を押す流れにした。
 function pubModeSelect(id, onch){
-  return `<select id="${id}" onchange="${onch}">
-    <option value="manual">質問を作ってから、手で公開する（おすすめ）</option>
-    <option value="at">日時を決めて、自動で公開する</option>
-    <option value="now">作ったら、すぐ公開する</option></select>
-    <small class="field-note" id="${id}Note">「公開待ち」で作ります。質問を足し終わったら、一覧の「今すぐ公開」を押してください。</small>`;
+  return `${helpLabel(id, "", "公開のしかた")}${wrapSelect(id, "公開のしかた", onch, [
+      { v: "manual", t: "質問を作ってから、手で公開する（おすすめ）" },
+      { v: "at", t: "日時を決めて、自動で公開する" },
+      { v: "now", t: "作ったら、すぐ公開する" }], "manual")}
+    ${helpNote(id, "「公開待ち」で作ります。質問を足し終わったら、一覧の「今すぐ公開」を押してください。")}`;
 }
 function onPubMode(selId, wrapId){
   const m = (document.getElementById(selId) || {}).value, w = document.getElementById(wrapId), n = document.getElementById(selId + "Note");
@@ -1317,10 +1343,10 @@ function duplicate(id){
     <label>役職</label>${roleSelect("dr", s.roleId || (tab !== "all" && tab !== "none" ? tab : ""))}
     <label>${ic("calendar")}期</label>${kiSelect("dk", CUR_KI)}
     <label>締め切り</label><input id="dd" type="date" min="${todayStr()}">
-    <label>公開のしかた</label>${pubModeSelect("dm", "onPubMode('dm','dpWrap')")}
+    ${pubModeSelect("dm", "onPubMode('dm','dpWrap')")}
     <div id="dpWrap" hidden><label>公開日時</label><input id="dp" type="datetime-local"></div>
     ${editorFieldHtml("de")}
-    <label>${ic("sheet")}回答のスプレッドシート</label>${seriesSelect("dsr", s.series || "")}
+    ${seriesSelect("dsr", s.series || "")}
     <button class="btn" onclick="doDuplicate('${id}')">複製する</button> <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
 }
 async function doDuplicate(id){
@@ -1546,27 +1572,27 @@ function editSurvey(id){
   const canUnit = s.status === "公開待ち";
   const u = s.unit || "人ごと";
   modal(`<h3 style="margin-top:0">アンケートを編集</h3><p><b>${esc(s.title)}</b></p>
-    ${canUnit ? `<label>公開日時</label><input type="datetime-local" id="ep" value="${esc(String(s.publishAt || "").slice(0, 16))}">
-    <p class="muted">この日時になると自動で公開します（15分おきに確かめるので、少し遅れることがあります）。すぐ公開するときは「今すぐ公開」を使ってください。</p>` : ""}
+    ${canUnit ? `${helpLabel("ep", "", "公開日時")}<input type="datetime-local" id="ep" value="${esc(String(s.publishAt || "").slice(0, 16))}">
+    ${helpNote("ep", "この日時になると自動で公開します（15分おきに確かめるので、少し遅れることがあります）。すぐ公開するときは「今すぐ公開」を使ってください。")}` : ""}
     <label>役職</label>${roleSelect("er", s.roleId || "")}
     <label>${ic("calendar")}期</label>${kiSelect("ek", kiOf(s))}
-    <label>回答の単位</label>
+    ${helpLabel("eu", "", "回答の単位")}
     <select id="eu" ${canUnit ? "" : "disabled"}>
       <option value="人ごと" ${u === "人ごと" ? "selected" : ""}>人ごと（1人1回答）</option>
       <option value="班ごと" ${u === "班ごと" ? "selected" : ""}>班ごと（1班1回答）</option></select>
-    <p class="muted">${canUnit ? "回答の単位を変えると、フォームの説明文と「お名前」の注意書きも自動で直ります。" : "回答の単位は、公開したあとは変えられません。対象者と集計がずれるためです。"}</p>
-    <label>${ic("userplus")}リスト外の回答</label>
+    ${helpNote("eu", canUnit ? "回答の単位を変えると、フォームの説明文と「お名前」の注意書きも自動で直ります。" : "回答の単位は、公開したあとは変えられません。対象者と集計がずれるためです。")}
+    ${helpLabel("eg", "userplus", "リスト外の回答")}
     <label class="chk"><input type="checkbox" id="eg" ${s.allowGuest ? "checked" : ""} ${canUnit ? "" : "disabled"}> 名簿にない人も回答できるようにする</label>
-    <p class="muted">${canUnit ? "オンにすると、フォームの名前の選択肢に「リストにない方」が加わり、選んだ人は名前を書いてから質問に進みます。" : "リスト外の受け付けも、公開したあとは変えられません。"}</p>
-    <label>${ic("lock")}回答の表示</label>
+    ${helpNote("eg", canUnit ? "オンにすると、フォームの名前の選択肢に「リストにない方」が加わり、選んだ人は名前を書いてから質問に進みます。" : "リスト外の受け付けも、公開したあとは変えられません。")}
+    ${helpLabel("es", "lock", "回答の表示")}
     <label class="chk"><input type="checkbox" id="es" ${s.secret ? "checked" : ""}> 回答を非表示にする（管理者だけ確認可能）</label>
-    <p class="muted">オンにすると、回答する人の画面で「回答を見る」「修正する」が出なくなり、自分の答えも他の人の答えも見られなくなります。直したい人は「答え直す」で最初から送り直します。いつでも切り替えられます。</p>
-    <label>${ic("users")}対象者</label>
+    ${helpNote("es", "オンにすると、回答する人の画面で「回答を見る」「修正する」が出なくなり、自分の答えも他の人の答えも見られなくなります。直したい人は「答え直す」で最初から送り直します。いつでも切り替えられます。")}
+    ${helpLabel("etTop", "users", "対象者")}
     ${targetPickHtml("et", s.targetRoleIds || [], canUnit, kiOf(s))}
-    <p class="muted">${canUnit ? "役職でしぼると、その役職についているメンバーだけが対象になります。" : "対象者は、公開したときに決まっています。公開したあとは変えられません。"}</p>
-    <label>${ic("users")}回答の任意</label>
+    ${helpNote("etTop", canUnit ? "役職でしぼると、その役職についているメンバーだけが対象になります。" : "対象者は、公開したときに決まっています。公開したあとは変えられません。")}
+    ${helpLabel("eo", "users", "回答の任意")}
     <label class="chk"><input type="checkbox" id="eo" ${s.optional ? "checked" : ""}> 回答は任意（全員が答えなくてよい）</label>
-    <p class="muted">オンにすると、回答率・未回答の一覧・リマインド文を出さず、「回答 ○名」と集計だけを出します。回答する人の画面では「答えてもいいアンケート」の欄に出て、答えなくても「未回答」になりません。いつでも切り替えられます。</p>
+    ${helpNote("eo", "オンにすると、回答率・未回答の一覧・リマインド文を出さず、「回答 ○名」と集計だけを出します。回答する人の画面では「答えてもいいアンケート」の欄に出て、答えなくても「未回答」になりません。いつでも切り替えられます。")}
     <button class="btn" onclick="doEdit('${id}')">保存する</button> <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
 }
 /** 回答の公開・非公開を切り替える（その他メニューから） */
