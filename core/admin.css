@@ -136,6 +136,8 @@
 .help-btn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .help-note{margin:-4px 0 14px;padding:8px 10px;background:#f7f6f3;border-radius:6px;line-height:1.6}
 .help-note[hidden]{display:none}
+.series-move{margin:-4px 0 14px;line-height:1.6;color:var(--focus)}
+.series-move[hidden]{display:none}
 @media(max-width:350px){.lb-h{white-space:normal}}
 /* 選んだ文字が長いときに切れずに折り返すプルダウン（wrapSelect）。本物の select は透明にして上に重ねる */
 .wsel{position:relative;margin:6px 0 12px}

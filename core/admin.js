@@ -407,25 +407,32 @@ async function doAddEditor(id){
 }
 // ----- 回答のスプレッドシートのまとめ先（シリーズ） -----
 // 【理由】基本は1つのアンケートに1つのスプレッドシート。毎月の振り返りなど同じシリーズのアンケートだけは、
-//  1つのスプレッドシートにタブを足してまとめたい（2026/12/28 ひろみんの指定）。作るとき・複製するときだけ選べる
+//  1つのスプレッドシートにタブを足してまとめたい（2026/12/28 ひろみんの指定）。作るとき・複製するとき・編集で選べる
 let SERIES = [];
 function seriesNames(){
   const set = new Set(SERIES);
   DATA.forEach(s => { if(s.series) set.add(s.series); });
   return Array.from(set);
 }
-function seriesSelect(id, cur){
+/** move＝作ったあとの編集で使う（いまとちがうまとめ先を選んだら、元のシートがどうなるかを下に出す） */
+function seriesSelect(id, cur, move){
   const names = seriesNames();
   if(cur && names.indexOf(cur) < 0) names.unshift(cur);
   const opts = [{ v: "", t: "このアンケートだけのスプレッドシートを作る（いつもの）" }]
     .concat(names.map(n => ({ v: n, t: `「${n}」のスプレッドシートにタブを足す` })), [{ v: "__new", t: "＋ 新しいまとめを作る（シリーズ名を入れる）" }]);
   return `${helpLabel(id, "sheet", "回答のスプレッドシート")}${wrapSelect(id, "回答のスプレッドシート", `onSeriesChange('${id}')`, opts, cur)}
     <div id="${id}NewWrap" hidden><input id="${id}New" placeholder="例：定例会の振り返り（毎月）"></div>
-    ${helpNote(id, "同じシリーズのアンケートを1つのスプレッドシートにまとめるときに選びます。複製すると、元と同じまとめ先を引き継ぎます。")}`;
+    ${helpNote(id, "同じシリーズのアンケートを1つのスプレッドシートにまとめるときに選びます。複製すると、元と同じまとめ先を引き継ぎます。")}${move ? `<p class="field-note series-move" id="${id}Move" data-cur="${esc(cur || "")}" hidden></p>` : ""}`;
 }
 function onSeriesChange(id){
   const w = document.getElementById(id + "NewWrap");
-  if(w) w.hidden = document.getElementById(id).value !== "__new";
+  const v = document.getElementById(id).value;
+  if(w) w.hidden = v !== "__new";
+  const mv = document.getElementById(id + "Move");
+  if(mv){
+    mv.hidden = v === mv.dataset.cur;
+    mv.textContent = "保存すると、これまでの回答もまとめて移ります。元のスプレッドシートは消えませんが、更新は止まり、タブ名の頭に「旧｜」が付きます。" + (v ? "まとめ先のスプレッドシートを開ける人は、この回答も見られるようになります。" : "");
+  }
   wselSync(document.getElementById(id)); // 画面を描き直して値を戻したときは change が出ないため
 }
 /** 選んだまとめ先（シリーズ名）。null＝新しいまとめなのに名前が空 */
@@ -1593,6 +1600,7 @@ function editSurvey(id){
     ${helpLabel("eo", "users", "回答の任意")}
     <label class="chk"><input type="checkbox" id="eo" ${s.optional ? "checked" : ""}> 回答は任意（全員が答えなくてよい）</label>
     ${helpNote("eo", "オンにすると、回答率・未回答の一覧・リマインド文を出さず、「回答 ○名」と集計だけを出します。回答する人の画面では「答えてもいいアンケート」の欄に出て、答えなくても「未回答」になりません。いつでも切り替えられます。")}
+    ${seriesSelect("esr", s.series || "", true)}
     <button class="btn" onclick="doEdit('${id}')">保存する</button> <button class="btn gray" onclick="closeModal()">キャンセル</button>`);
 }
 /** 回答の公開・非公開を切り替える（その他メニューから） */
@@ -1625,19 +1633,35 @@ async function doEdit(id){
     p.targetRoleIds = tgtValue("et");
     if(p.targetRoleIds === null) return toast("対象の役職を1つ以上選んでください");
     const pub = document.getElementById("ep").value;
-    if(!pub) return toast("公開日時を入れてください");
+    if(!pub && s.publishAt) return toast("公開日時を入れてください"); // 「手で公開する」アンケートは、空のままでよい
     if(pub !== String(s.publishAt || "").slice(0, 16)){
       if(new Date(pub) <= new Date()) return toast("公開日時は、今より後の日時を入れてください");
       if(s.deadline && pub.slice(0, 10) > String(s.deadline).slice(0, 10)) return toast("公開日時が締め切りより後になっています");
       p.publishAt = pub;
     }
   }
-  modal(`<div class="loading">保存中…</div>`);
+  const series = seriesValue("esr");
+  if(series === null) return toast("新しいまとめのシリーズ名を入れてください");
+  const move = series !== (s.series || "");
+  if(move) p.series = series; // 変えたときだけ送る
+  modal(`<div class="loading">${move ? "回答のスプレッドシートを移しています。少し時間がかかるので、このままお待ちください" : "保存中"}…</div>`);
   try {
-    const r = await api("apiEditSurvey", id, p);
+    let r;
+    try { r = await api("apiEditSurvey", id, p); }
+    catch(e){
+      if(!e.netLost || !move) throw e;
+      // 通信が切れても裏で移し終わっていることがあるので、一覧を読み直して確かめる
+      const ok = await netVerify(async () => { const list = await api("apiAdminList"); DATA = list; store.set(LIST_KEY, DATA); const x = list.find(y => y.id === id); return !!x && (x.series || "") === series; }, "まとめ先を変更");
+      if(!ok){ modal(`${netNotFoundHtml("まとめ先を変更")}<button class="btn gray" onclick="closeModal()">閉じる</button>`); return; }
+      r = { changed: ["まとめ先"] };
+    }
+    view = null; load();
+    if(r.sheetComplete === false){
+      modal(`<h3 style="margin-top:0">${ic("sheet")}まとめ先を変更しました</h3><p>「回答」のタブに、これまでの回答がまだ入りきっていないかもしれません。数分後にスプレッドシートを開いて確かめてください。</p><p class="muted">回答はアプリとフォームに残っていて、「回答状況」のタブにも入っています。</p><button class="btn gray" onclick="closeModal()">閉じる</button>`);
+      return;
+    }
     closeModal();
     toast(r.changed && r.changed.length ? r.changed.join("・") + "を変更しました" : "変更はありませんでした");
-    view = null; load();
   } catch(e){
     modal(`<p>保存できませんでした：${esc(errMsg(e))}</p><button class="btn gray" onclick="closeModal()">閉じる</button>`);
   }
