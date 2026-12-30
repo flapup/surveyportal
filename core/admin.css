@@ -249,7 +249,7 @@
 .hwd-grid .hw-chip{cursor:default}
 .hwd-grid .hw-chip:hover{border-color:#e6e6e6}
 .hwd-grid .hw-chip.lead:hover{border-color:#f0c9a3}
-.btn.gray.danger{color:var(--red)}
+.btn.gray.danger{background:#fff;border-color:var(--line);color:var(--red)}
 /* 同時に受付中にできる数のメーター */
 .omtr{margin-top:14px;background:#fff;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.15);padding:12px 20px;border-left:6px solid #448361}
 .omtr-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#555}
